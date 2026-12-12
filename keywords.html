@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>关键词抓包 · MacPacketLab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f3;color:#172e2b;font:16px/1.55 -apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:860px;margin:7vh auto;padding:0 20px}h1{font-size:30px;letter-spacing:-.04em;margin:0 0 20px}
+.views{display:flex;gap:4px;margin:0 0 20px;border-bottom:1px solid #cbd7d1}
+.views a{padding:8px 16px;color:#425951;text-decoration:none;border-bottom:3px solid transparent}
+.views a[aria-current=page]{border-color:#0b5549;color:#0b5549;font-weight:650}
+.panel{background:#fff;padding:24px 28px;border:1px solid #d4ddda;border-radius:14px}
+.pairing-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,260px);align-items:center;gap:24px}
+label,h2{font-weight:650;font-size:18px}h2{margin:0}input{font:inherit;width:100%;margin:10px 0 0;padding:10px 12px;border:1px solid #899a94;border-radius:6px}
+p{font-size:14px;color:#425951}output{display:block;min-height:24px;font-size:14px;margin:15px 0;color:#30564c}
+a{color:#065e50}.primary{display:inline-block;text-decoration:none;background:#0b5549;color:white;padding:8px 14px;border-radius:7px}
+img{width:100%;max-width:260px;image-rendering:pixelated;display:block}
+.breakpoints{background:white;border:1px solid #d4ddda;border-radius:14px;padding:22px 28px;margin-top:18px}
+.rule-heading,.rule-row,.actions{display:flex;align-items:center;gap:10px}.rule-heading{justify-content:space-between}
+button{font:inherit;font-size:14px;cursor:pointer;background:#fff;border:1px solid #a7b6af;color:#172e2b;border-radius:7px;padding:6px 12px}
+button:disabled{cursor:default;opacity:.55}.rule-row{padding:10px 0;border-top:1px solid #e2e8e5;flex-wrap:wrap}
+.rule-row label{display:flex;align-items:center;gap:8px;flex:1;font-weight:500;font-size:14px;min-width:150px;overflow-wrap:anywhere}
+input[type=checkbox]{width:auto;margin:0;accent-color:#0b5549}
+dialog{width:min(470px,94vw);max-height:90vh;overflow:auto;border:1px solid #bac8c0;border-radius:14px;padding:24px;color:inherit}
+dialog::backdrop{background:#152b2766}.fields{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px 14px;margin-top:18px}
+.fields label{font-size:14px}.fields input,.fields select{width:100%;min-width:0;margin:0;font:inherit;border:1px solid #899a94;border-radius:6px;padding:6px 9px}
+.stages{display:flex;gap:22px;margin:15px 0}.stages label{display:flex;align-items:center;gap:6px;font-size:15px}
+.actions{justify-content:flex-end}.actions .primary{border:0}.error{color:#963630}#bp-message:empty,#bp-error:empty{display:none}
+[hidden]{display:none!important}@media(max-width:640px){.pairing-layout{grid-template-columns:1fr}.panel,.breakpoints{padding:20px}main{margin:26px auto}}
+</style>
+<main><h1>关键词抓包</h1>
+<nav class="views" aria-label="抓包配置">
+<a id="proxy-link" href="#proxy" aria-controls="proxy-panel" aria-current="page">HTTPS Proxy</a>
+<a id="pairing-link" href="#pairing" aria-controls="pairing-panel">iPhone 配对</a>
+</nav>
+<section id="proxy-panel" aria-labelledby="proxy-link">
+<div class="panel">
+<form id="filter"><label for="keyword">域名关键词（HTTPS 解密）</label>
+<input id="keyword" type="search" placeholder="例如 example" maxlength="253" autocomplete="off" spellcheck="false" aria-describedby="keyword-help keyword-modes" disabled>
+<p id="keyword-help">Mac 只对域名或目标 IPv4 地址包含关键词的新 HTTPS 连接尝试解密，匹配时忽略大小写。其余 HTTPS 流量也经过 Mac，并按原样转发。</p>
+<p id="keyword-modes">留空时全部透传，单独输入 <code>*</code> 时尝试解密全部新 HTTPS 连接。</p></form>
+<output id="status" aria-live="polite">正在读取配置…</output>
+<a id="desk" class="primary" target="_blank" rel="noreferrer" hidden>打开抓包窗口</a>
+</div>
+<section class="breakpoints" aria-labelledby="bp-title">
+<div class="rule-heading"><h2 id="bp-title">断点规则</h2><button type="button" id="bp-add" disabled>＋ 添加断点</button></div>
+<p>命中任一启用的规则就会暂停。到抓包窗口查看或编辑，再点 Resume 放行。HTTPS 断点需要对应连接已解密。</p>
+<p id="bp-message" role="status"></p><div id="bp-list"></div>
+</section></section>
+<section id="pairing-panel" class="panel pairing-layout" aria-labelledby="pairing-link" hidden>
+<div><h2>用 WireGuard 扫码配对</h2>
+<p>在 iPhone 的 WireGuard 中点「＋」，扫描二维码，保存并开启隧道。</p>
+<p><strong>无论填写什么关键词，iPhone 的全部 IPv4 流量都会经过 Mac。</strong> IPv6 沿用原网络。</p>
+<p>首次配对或 Mac 的 VPN 端点变化时需要扫码。之后可在「HTTPS Proxy」修改解密关键词，无需重新扫码。</p>
+<p id="endpoint" role="status">正在读取配对配置…</p></div>
+<img id="qr" alt="WireGuard 配对二维码" hidden>
+</section></main>
+<dialog id="bp-dialog" aria-labelledby="bp-edit-title"><form id="bp-form">
+<h2 id="bp-edit-title">添加断点</h2>
+<div class="fields">
+<label for="bp-method">方法 Method</label><select id="bp-method" name="method"><option value="">任意</option><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option><option>CONNECT</option><option>TRACE</option></select>
+<label for="bp-protocol">协议 Protocol</label><select id="bp-protocol" name="protocol"><option value="">任意</option><option value="http">HTTP</option><option value="https">HTTPS</option></select>
+<label for="bp-host">主机 Host</label><input id="bp-host" name="host" placeholder="例如 api.example.test" maxlength="253" spellcheck="false">
+<label for="bp-port">端口 Port</label><input id="bp-port" name="port" type="number" min="1" max="65535" step="1" placeholder="任意">
+<label for="bp-path">路径 Path</label><input id="bp-path" name="path" placeholder="例如 /echo 或 /api/*" maxlength="2048" spellcheck="false">
+<label for="bp-query">查询 Query</label><input id="bp-query" name="query" placeholder="例如 page=1" maxlength="2048" spellcheck="false">
+</div>
+<p>空字段匹配任意值。Host、Path、Query 按完整字段匹配，可用 * 匹配任意长度的文字。</p>
+<div class="stages"><label><input type="checkbox" name="request" checked>请求 Request</label>
+<label><input type="checkbox" name="response">响应 Response</label></div>
+<p id="bp-error" class="error" role="alert"></p>
+<div class="actions"><button type="button" id="bp-cancel">取消</button><button class="primary" type="submit">保存</button></div>
+</form></dialog>
+<script>
+const views = document.querySelector('.views');
+function showView() {
+    const pairing = location.hash === '#pairing';
+    document.querySelector('#proxy-panel').hidden = pairing;
+    document.querySelector('#pairing-panel').hidden = !pairing;
+    for (const link of views.querySelectorAll('a')) {
+        if (link.hash === (pairing ? '#pairing' : '#proxy')) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+    }
+}
+window.addEventListener('hashchange', showView);
+showView();
+const input = document.querySelector('#keyword'), status = document.querySelector('#status');
+const qr = document.querySelector('#qr'), desk = document.querySelector('#desk');
+let revision = 0, timer, queue = Promise.resolve();
+function render(config) {
+    qr.src = 'data:image/png;base64,' + config.qr;
+    qr.hidden = false;
+    desk.href = config.webUrl;
+    desk.hidden = false;
+    document.querySelector('#endpoint').textContent = 'VPN 端点 ' + config.endpoint;
+    let scope = 'HTTPS 全部透传';
+    if (config.keyword === '*') scope = '尝试解密全部新 HTTPS 连接';
+    else if (config.keyword) scope = '尝试解密匹配「' + config.keyword + '」的新 HTTPS 连接';
+    status.textContent = '已生效 · ' + scope;
+}
+async function readConfig(options) {
+    const response = await fetch('config', options);
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error || '读取配置失败');
+    return result;
+}
+function schedule(delay) {
+    clearTimeout(timer);
+    const version = ++revision, keyword = input.value.trim();
+    status.textContent = '正在更新…';
+    timer = setTimeout(() => {
+        queue = queue.then(async () => {
+            if (version !== revision) return;
+            const config = await readConfig({method:'POST',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({keyword})});
+            if (version === revision) render(config);
+        }).catch(error => { if (version === revision) status.textContent = '未更新：' + error.message; });
+    }, delay);
+}
+input.addEventListener('input', () => schedule(400));
+document.querySelector('#filter').addEventListener('submit', e => {e.preventDefault(); schedule(0);});
+readConfig().then(config => {input.value = config.keyword; input.disabled = false; render(config);})
+    .catch(error => {
+        status.textContent = error.message;
+        document.querySelector('#endpoint').textContent = '配对配置读取失败，请刷新页面重试。';
+    });
+</script><script type="module" src="breakpoint-editor.js"></script></html>

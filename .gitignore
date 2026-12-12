@@ -1,0 +1,23 @@
+.DS_Store
+.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+.env
+.env.*
+
+# Local captures, device credentials and generated pairing pages
+*.pcap
+*.pcapng
+*.har
+*.mitm
+*.chlz
+*.ipa
+*.log
+*.pem
+*.cer
+*.p12
+*.key
+*.conf
+关键词配置.html
+连接设备.html
