@@ -6,6 +6,8 @@
 
 准备一台 Mac 和一台装有 WireGuard 的 iPhone。手机需要能访问 Mac 的局域网地址，两者通常连接同一个 Wi-Fi。在 Mac 上安装 Node.js 20 或更高版本和 uv。首次启动时，uv 按仓库内的锁文件安装 Python 依赖。[WireGuard 客户端](https://www.wireguard.com/install/) · [Node.js](https://nodejs.org/) · [uv](https://docs.astral.sh/uv/getting-started/installation/)
 
+普通 iPhone 可从 App Store 安装 WireGuard。仓库另附一份供 TrollStore 设备使用的 WireGuard 1.0.16（构建 27）安装包，已移除 App Store 个人授权记录。此副本尚未做真机安装验证。[下载 .tipa 安装包](https://github.com/WYK15/catchAll/raw/refs/heads/main/assets/WireGuard-1.0.16.tipa) · [WireGuard 许可证](assets/WireGuard-LICENSE.txt)
+
 ```sh
 git clone https://github.com/WYK15/catchAll.git
 cd catchAll
