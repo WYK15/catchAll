@@ -21,13 +21,15 @@ import sys
 import webbrowser
 
 from mitmproxy import ctx, exceptions, http, options
+from mitmproxy.tools.web import app
 from mitmproxy.tools.web.master import WebMaster
 from mitmproxy_rs import wireguard
 import segno
 from breakpoints import build_breakpoints
+from connections import ConnectionLog
+from rule_store import load_rules, save_rules
 
 DEMO = "192.0.2.1"
-DEMO_HTTP_HOST = rf"^{re.escape(DEMO)}:80$"
 WEB_PORT = 18765
 PREVIEW_PORT = 18766
 VPN_PORT = 51820
@@ -60,6 +62,14 @@ def host_routes(names):
     return sorted(hosts), sorted(routes)
 
 
+class CertificateQR(app.RequestHandler):
+    def get(self):
+        image = io.BytesIO()
+        segno.make(f"http://{DEMO}/ca.cer", micro=False).save(image, kind="png", scale=5)
+        self.set_header("Content-Type", "image/png")
+        self.write(image.getvalue())
+
+
 class CaptureDesk:
     def __init__(self, state, hosts, routes, endpoint, open_browser):
         self.state = state
@@ -75,7 +85,7 @@ class CaptureDesk:
         if self.open_browser:
             webbrowser.open(self.page.as_uri())
 
-    def pairing_qr(self, keyword=""):
+    def pairing_qr(self):
         keys = json.loads((self.state / "wireguard.conf").read_text())
         dns = "" if self.hosts else "DNS = 10.0.0.53\n"
         config = (
@@ -85,8 +95,6 @@ class CaptureDesk:
             f"AllowedIPs = {', '.join(self.routes)}\n"
             "PersistentKeepalive = 25\n"
         )
-        if keyword:
-            config = f"# Host filter: {keyword}\n{config}"
         qr = io.BytesIO()
         segno.make(config, micro=False).save(qr, kind="png", scale=5)
         return base64.b64encode(qr.getvalue()).decode()
@@ -138,20 +146,19 @@ class CaptureDesk:
 class KeywordDesk(CaptureDesk):
     """Serve the Node UI over the parent's private stdin/stdout pipes."""
 
-    def running(self):
-        self.rules, self.rule_filter = build_breakpoints([
+    def restore_breakpoints(self):
+        self.rules_path = self.state / "breakpoints.json"
+        self.rules, expression = build_breakpoints(load_rules(self.rules_path, [
             dict(enabled=True, request=True, response=False, method="POST",
                  host=DEMO, path="/echo", port="", protocol="", query="")
-        ])
+        ]))
         self.rules_version = 0
-        self.applied_filter = DEMO_BREAKPOINT
-        self.control_task = asyncio.create_task(self.read_keywords())
+        self.applied_filter = expression or None
+        return self.applied_filter
 
-    @staticmethod
-    def scoped_filter(expression, view_filter):
-        if expression and view_filter:
-            return f"({expression}) & ({view_filter})"
-        return expression
+    def running(self):
+        self.qr = self.pairing_qr()
+        self.control_task = asyncio.create_task(self.read_keywords())
 
     def breakpoints(self, command):
         action = command.get("action")
@@ -160,13 +167,18 @@ class KeywordDesk(CaptureDesk):
                 raise ValueError("规则已在其他页面更新，请重新打开断点设置。")
             rules, expression = build_breakpoints(command.get("rules"))
             expression = expression or None
-            scoped = self.scoped_filter(expression, ctx.options.view_filter)
+            previous = ctx.options.intercept, ctx.options.intercept_active
             try:
-                ctx.options.update(intercept=scoped)
+                ctx.options.update(intercept=expression)
             except exceptions.OptionsError as error:
                 raise ValueError("抓包引擎无法应用此规则，请检查填写的条件。") from error
-            ctx.options.update(intercept_active=bool(scoped))
-            self.rules, self.rule_filter, self.applied_filter = rules, expression, scoped
+            try:
+                save_rules(self.rules_path, rules)
+            except ValueError:
+                ctx.options.update(intercept=previous[0])
+                ctx.options.update(intercept_active=previous[1])
+                raise
+            self.rules, self.applied_filter = rules, expression
             self.rules_version += 1
         elif action != "get":
             raise ValueError("未知的断点操作。")
@@ -174,32 +186,8 @@ class KeywordDesk(CaptureDesk):
                 "manual": ctx.options.intercept != self.applied_filter,
                 "active": ctx.options.intercept_active}
 
-    def apply_keyword(self, keyword):
-        if not isinstance(keyword, str) or not re.fullmatch(r"\*|[a-zA-Z0-9._-]{0,253}", keyword):
-            raise ValueError("请输入域名或 IPv4 关键词，或单独输入 * 以匹配全部。")
-        keyword = keyword.lower()
-        qr = self.pairing_qr(keyword)
-        allow = [DEMO_HTTP_HOST]
-        view_filter = None
-        if keyword == "*":
-            allow = []  # An empty mitmproxy allowlist accepts every host.
-        elif keyword:
-            literal = re.escape(keyword)
-            # allow_hosts receives host:port. Match only the host portion.
-            allow.append(rf"^[^:]*{literal}[^:]*:[0-9]+$")
-            view_filter = f"~d {literal}"
-        changes = dict(allow_hosts=allow, view_filter=view_filter)
-        # Keep form-managed pauses visible. Preserve rules entered directly in mitmweb.
-        if ctx.options.intercept == self.applied_filter:
-            rule = self.scoped_filter(self.rule_filter, view_filter)
-            changes["intercept"] = rule
-            active = ctx.options.intercept_active
-            ctx.options.update(**changes)
-            self.applied_filter = rule
-            ctx.options.update(intercept_active=active)
-        else:
-            ctx.options.update(**changes)
-        return {"keyword": keyword, "qr": qr, "webUrl": ctx.master.web_url,
+    def config(self):
+        return {"keyword": self.connections.keyword, "qr": self.qr, "webUrl": ctx.master.web_url,
                 "endpoint": f"{self.endpoint}:{VPN_PORT}"}
 
     async def read_keywords(self):
@@ -207,11 +195,17 @@ class KeywordDesk(CaptureDesk):
         transport, _ = await asyncio.get_running_loop().connect_read_pipe(
             lambda: asyncio.StreamReaderProtocol(reader), sys.stdin.buffer)
         try:
-            print(json.dumps(self.apply_keyword("")), flush=True)
+            print(json.dumps(self.config()), flush=True)
             while line := await reader.readline():
                 try:
                     command = json.loads(line)
-                    result = self.breakpoints(command) if isinstance(command, dict) else self.apply_keyword(command)
+                    if isinstance(command, str):
+                        self.connections.set_keyword(command)
+                        result = self.config()
+                    elif command == {"action": "config"}:
+                        result = self.config()
+                    else:
+                        result = self.breakpoints(command)
                 except ValueError as error:
                     result = {"error": str(error)}
                 print(json.dumps(result), flush=True)
@@ -243,17 +237,20 @@ async def run(args):
         desk.page.unlink(missing_ok=True)
         opts = options.Options(confdir=str(state))
         master = WebMaster(opts, with_termlog=False)
+        intercept = DEMO_BREAKPOINT if args.all else r"~q & ~m POST & ~u /echo$"
+        if args.keyword_control:
+            intercept = desk.restore_breakpoints()
+            master.app.add_handlers(r".*", [(r"/cert-qr\.png", CertificateQR)])
+            desk.connections = ConnectionLog(master)
+            master.addons.add(desk.connections)
         master.addons.add(desk)
         opts.update(
             mode=[f"wireguard@{endpoint}:{VPN_PORT}",
                   f"reverse:http://{DEMO}@127.0.0.1:{PREVIEW_PORT}"],
             web_host="127.0.0.1", web_port=WEB_PORT, web_open_browser=False,
             connection_strategy="lazy", upstream_cert=False,
-            allow_hosts=(
-                [DEMO_HTTP_HOST] if args.keyword_control
-                else [rf"^{re.escape(h)}(:[0-9]+)?$" for h in hosts]
-            ),
-            intercept=DEMO_BREAKPOINT if args.all else r"~q & ~m POST & ~u /echo$",
+            allow_hosts=[rf"^{re.escape(h)}(:[0-9]+)?$" for h in hosts],
+            intercept=intercept,
         )
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):

@@ -23,9 +23,7 @@ const origin = 'http://' + address;
 const prefix = '/' + randomBytes(24).toString('hex') + '/';
 const pageUrl = origin + prefix;
 const html = await readFile(path.join(directory, 'keywords.html'));
-const breakpointEditor = await readFile(path.join(directory, 'breakpoint-editor.js'));
 let engine;
-let current;
 let queue = Promise.resolve();
 let replies;
 let wroteEntry = false;
@@ -39,9 +37,7 @@ async function nextReply() {
 function engineCommand(command) {
     const request = queue.then(async () => {
         engine.stdin.write(JSON.stringify(command) + '\n');
-        const result = await nextReply();
-        if (typeof command === 'string' && !result.error) current = result;
-        return result;
+        return nextReply();
     });
     queue = request.catch(() => {});
     return request;
@@ -55,14 +51,13 @@ const server = http.createServer(async (req, res) => {
         res.end(type === 'application/json' ? JSON.stringify(data) : data);
     };
     if (req.headers.host !== address || !req.url.startsWith(prefix)) {
-        return send(404, {error: '请从 Mac 的关键词配置页进入。'});
+        return send(404, {error: '请从 Mac 的 iPhone 配对页进入。'});
     }
     const resource = req.url.slice(prefix.length);
     if (req.method === 'GET' && resource === '') return send(200, html, 'text/html');
-    if (req.method === 'GET' && resource === 'breakpoint-editor.js') return send(200, breakpointEditor, 'text/javascript');
     if (resource !== 'config' && resource !== 'breakpoints') return send(404, {error: '地址无效。'});
     try {
-        if (req.method === 'GET') return send(200, resource === 'config' ? current : await engineCommand({action:'get'}));
+        if (req.method === 'GET') return send(200, await engineCommand({action:resource === 'config' ? 'config' : 'get'}));
         if (req.method !== 'POST') return send(405, {error: '请求方法无效。'});
         if (req.headers.origin !== origin || req.headers['content-type'] !== 'application/json') {
             return send(403, {error: '请在本机配置页提交设置。'});
@@ -98,15 +93,15 @@ try {
     replies = lines[Symbol.asyncIterator]();
     const stop = () => engine.stdin.end();
     for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.once(sig, stop);
-    current = await nextReply();
+    const current = await nextReply();
     if (current.error) throw Error(current.error);
     await mkdir(stateDir, {recursive: true, mode: 0o700});
     const launchPage = '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">' +
-        '<meta http-equiv="refresh" content="0;url=' + pageUrl + '"><a href="' + pageUrl + '">打开关键词配置</a>';
+        '<meta http-equiv="refresh" content="0;url=' + pageUrl + '"><a href="' + pageUrl + '">打开 iPhone 配对页</a>';
     await writeFile(entryFile + '.tmp', launchPage, {mode: 0o600});
     await rename(entryFile + '.tmp', entryFile);
     wroteEntry = true;
-    console.log('配置页已就绪。按 Control-C 停止。\n' + entryFile);
+    console.log('iPhone 配对页已就绪。按 Control-C 停止。\n' + entryFile);
     if (!args['no-browser']) spawn('/usr/bin/open', [entryFile], {stdio: 'ignore'});
     const [code, signal] = await exited;
     if (code) throw Error('抓包引擎退出，状态码 ' + code);

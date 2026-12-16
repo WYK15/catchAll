@@ -15,5 +15,6 @@ jobs:
         with:
           version: '0.13.5'
       - run: uv lock --check --script desk.py
-      - run: node --check server.mjs && node --check breakpoint-editor.js
+      - run: node --check server.mjs && node --check breakpoint-editor.js && node --check ssl-tab.js && node --check history.js
       - run: uv run --no-project --script tests/smoke.py
+      - run: uv run --no-project --script tests/traffic.py

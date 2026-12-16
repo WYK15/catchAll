@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ filename }} · catchAll</title>
+    <style>
+        :root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+        body { margin: 0; height: 100vh; display: flex; flex-direction: column; }
+        header { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid #8885; }
+        strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        small, output { white-space: nowrap; opacity: .8; }
+        input { margin-left: auto; width: min(35vw, 420px); padding: 7px 10px; border: 1px solid #8888; border-radius: 6px; }
+        main { display: grid; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); flex: 1; min-height: 0; }
+        section, article { overflow: auto; }
+        article { padding: 0 16px; border-left: 1px solid #8885; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th { position: sticky; top: 0; background: Canvas; text-align: left; }
+        th, td { padding: 8px; border-bottom: 1px solid #8883; white-space: nowrap; }
+        td:nth-child(3) { max-width: 40vw; white-space: normal; overflow-wrap: anywhere; }
+        tbody tr { cursor: pointer; }
+        tbody tr:hover { background: #3782cc1a; }
+        tbody tr[aria-selected=true] { background: #2469aa; color: white; }
+        h3 { font-size: 14px; overflow-wrap: anywhere; }
+        pre { font: 13px/1.55 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+        details { padding: 12px 0; border-top: 1px solid #8884; }
+        summary { cursor: pointer; font-weight: 600; }
+        details details { border: 0; padding: 0; font-size: 13px; }
+        details details summary { font-weight: 400; }
+        @media (max-width: 850px) {
+            main { grid-template-columns: 100%; grid-template-rows: 45% 55%; }
+            article { border-top: 1px solid #8885; }
+        }
+    </style>
+    <script type="module" src="/history.js"></script>
+</head>
+<body>
+    <header>
+        <strong title="{{ filename }}">{{ filename }}</strong><small>历史记录 · 只读</small>
+        <input type="search" placeholder="搜索域名、IP、路径或备注" aria-label="搜索历史记录">
+        <output></output>
+    </header>
+    <main>
+        <section>
+            <table>
+                <thead><tr><th>时间</th><th>类型</th><th>地址</th><th>状态</th><th>字节</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </section>
+        <article></article>
+    </main>
+    <script type="application/json" id="records">{% raw json_encode(records).replace("<", "\\u003c") %}</script>
+</body>
+</html>
