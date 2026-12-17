@@ -1,3 +1,5 @@
+import * as blocks from './block-list.js';
+import {installNavigator} from './navigator.js';
 import * as breakpoints from './breakpoint-editor.js';
 
 function installRequestSplitter(root) {
@@ -120,23 +122,113 @@ function installSessions(nav) {
     }, true);
 }
 
+function installTools(nav) {
+    const trigger = document.createElement('button');
+    trigger.id = 'desk-tools';
+    trigger.textContent = 'Tools';
+    trigger.setAttribute('aria-label', 'Tools');
+    trigger.setAttribute('aria-haspopup', 'menu');
+    trigger.setAttribute('aria-expanded', 'false');
+    const menu = document.createElement('div');
+    menu.id = 'desk-tools-menu';
+    menu.popover = 'auto';
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-labelledby', trigger.id);
+    trigger.setAttribute('aria-controls', menu.id);
+    trigger.popoverTargetElement = menu;
+    nav.insertBefore(trigger, nav.querySelector('.connection-indicator'));
+    document.body.append(menu);
+
+    function position() {
+        const rect = trigger.getBoundingClientRect();
+        menu.style.left = Math.max(6, Math.min(rect.left, innerWidth - menu.offsetWidth - 6)) + 'px';
+        menu.style.top = Math.max(6, Math.min(rect.bottom + 3, innerHeight - menu.offsetHeight - 6)) + 'px';
+    }
+    menu.addEventListener('toggle', () => {
+        const open = menu.matches(':popover-open');
+        trigger.setAttribute('aria-expanded', String(open));
+        if (open) {
+            position();
+            menu.firstElementChild.focus({preventScroll: true});
+            window.addEventListener('resize', position);
+            nav.addEventListener('scroll', position);
+        } else {
+            window.removeEventListener('resize', position);
+            nav.removeEventListener('scroll', position);
+        }
+    });
+    trigger.addEventListener('keydown', event => {
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            menu.showPopover();
+        }
+        event.stopPropagation();
+    });
+    menu.addEventListener('keydown', event => {
+        event.stopPropagation();
+        const items = [...menu.children];
+        const index = items.indexOf(document.activeElement);
+        switch (event.key) {
+            case 'ArrowDown': items[(index + 1) % items.length].focus(); break;
+            case 'ArrowUp': items[(index + items.length - 1) % items.length].focus(); break;
+            case 'Home': items[0].focus(); break;
+            case 'End': items.at(-1).focus(); break;
+            case 'Tab':
+            case 'Escape':
+                menu.hidePopover();
+                trigger.focus();
+                if (event.key === 'Tab') return;
+                break;
+            default: return;
+        }
+        event.preventDefault();
+    });
+    return function addTool(name, open, panel, divider = false) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.tabIndex = -1;
+        item.setAttribute('role', 'menuitem');
+        item.setAttribute('aria-label', name);
+        item.setAttribute('aria-haspopup', 'dialog');
+        if (panel) item.setAttribute('aria-controls', panel.id);
+        if (divider) item.className = 'tools-divider';
+        item.textContent = name + '…';
+        item.onclick = () => {
+            menu.hidePopover();
+            trigger.focus({preventScroll: true});
+            open();
+        };
+        menu.append(item);
+    };
+}
+
 function install(nav) {
-    const header = nav.parentElement;
     const panel = document.createElement('dialog');
     panel.id = 'ssl-panel';
     panel.className = 'rule-dialog desk-panel';
     panel.innerHTML = `
-        <h2>SSL 解密规则</h2>
-        <div class="bp-tools">
-            <div class="ssl-controls">
-                <button id="ssl-add" type="button" class="btn btn-sm btn-primary" disabled>＋ 添加域名</button>
-                <strong role="status"></strong>
-            </div>
+        <h2>SSL Proxying Settings</h2>
+        <div class="rule-toolbar">
+            <label><input class="rule-switch" type="checkbox" disabled>启用 SSL 解密</label>
+            <strong role="status"></strong>
         </div>
-        <div class="bp-rules">
-            <div id="ssl-list" class="rule-list"></div>
+        <div class="ssl-columns">
+            <section>
+                <div class="rule-toolbar"><b>Include</b>
+                    <button id="ssl-add" type="button" class="btn btn-sm btn-primary" disabled>＋ 添加域名</button>
+                </div>
+                <input class="rule-filter" type="search" placeholder="筛选解密规则" aria-label="筛选解密规则">
+                <div id="ssl-list" class="rule-list"></div>
+            </section>
+            <section>
+                <div class="rule-toolbar"><b>Exclude</b>
+                    <button id="ssl-exclude" type="button" class="btn btn-sm btn-default">＋ 添加排除</button>
+                </div>
+                <input class="rule-filter" type="search" placeholder="筛选排除规则" aria-label="筛选排除规则">
+                <div id="ssl-exclusions" class="rule-list"></div>
+            </section>
         </div>
-        <p>匹配任一勾选规则就尝试解密。更改会自动保存，并断开需要切换解密状态的连接。</p>`;
+        <p>排除优先。更改自动保存，需要切换解密状态的连接会断开。</p>`;
     const dialog = document.createElement('dialog');
     dialog.id = 'ssl-dialog';
     dialog.setAttribute('aria-labelledby', 'ssl-edit-title');
@@ -144,11 +236,17 @@ function install(nav) {
         <form>
             <h2 id="ssl-edit-title"></h2>
             <div class="bp-fields">
-                <label for="ssl-keyword">关键词</label>
+                <label for="ssl-keyword">Host</label>
                 <input id="ssl-keyword" name="keyword" maxlength="253" required autocomplete="off"
                     spellcheck="false" placeholder="例如 example.com" aria-describedby="ssl-help">
+                <label for="ssl-port">Port</label>
+                <input id="ssl-port" name="port" type="number" min="1" max="65535" placeholder="任意">
+                <label for="ssl-match">匹配方式</label>
+                <select id="ssl-match" name="match"><option value="host">Host 完整匹配</option><option value="keyword">包含关键词</option></select>
+                <label for="ssl-group">规则列表</label>
+                <select id="ssl-group" name="group"><option value="include">Include</option><option value="exclude">Exclude</option></select>
             </div>
-            <p id="ssl-help">域名或目标 IPv4 包含关键词即可匹配，忽略大小写。单独输入 * 解密全部。</p>
+            <p id="ssl-help">Host 支持 * 和 ? 通配符。关键词在域名或目标 IPv4 中查找。端口留空匹配全部端口。</p>
             <p role="alert"></p>
             <div class="bp-actions">
                 <button class="btn btn-default" type="button">取消</button>
@@ -170,8 +268,6 @@ function install(nav) {
         </ol></div>`;
     const style = document.createElement('style');
     style.textContent = `
-        header:has(.desk-panel:not([hidden])) > div { display: none }
-        header .desk-panel[hidden] { display: none }
         #desk-record { align-self: center; margin: 0 10px; border: 1px solid currentColor; color: #15805b; background: transparent; }
         #desk-record[data-recording=true] { color: #d34646; }
         #desk-clear { background: transparent; color: var(--mitmweb-accent); border: 0; padding: 4px 14px; cursor: pointer; }
@@ -195,14 +291,39 @@ function install(nav) {
             overflow-wrap: anywhere;
         }
         .flow-detail .request > .trailers { flex: none; max-height: 20%; overflow: auto; }
-        .ssl-controls { display: flex; align-items: center; gap: 10px; }
-        .ssl-controls strong { font-size: 13px; white-space: normal; }
-        #ssl-panel { width: min(560px, 94vw); }
-        #ssl-panel .bp-tools { width: 100%; }
-        #ssl-panel .bp-rules { margin-top: 14px; max-height: 42vh; border: 1px solid #8885; border-radius: 6px; }
-        #ssl-list:empty::before { content: '暂无规则，添加域名后可单独启用。'; display: block; padding: 32px 12px; text-align: center; color: var(--mitmweb-fg-muted); }
-        #ssl-list .rule-row { padding: 7px 12px; }
-        #ssl-panel p { color: var(--mitmweb-fg-muted); line-height: 1.6; }
+        #ssl-panel { width: min(860px, 94vw); }
+        #block-panel { width: min(640px, 94vw); }
+        .ssl-columns { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(310px,100%),1fr)); gap: 18px; }
+        .ssl-columns .rule-toolbar { justify-content: space-between; }
+        .ssl-columns .rule-list { margin-top: 8px; }
+        .rule-dialog p { color: var(--mitmweb-fg-muted); line-height: 1.6; }
+        .bp-fields textarea { padding: 6px 8px; resize: vertical; }
+        #desk-tools { padding: 4px 14px; border: 0; background: transparent; color: var(--mitmweb-accent); cursor: pointer; }
+        #desk-tools::after { content: '▾'; font-size: 11px; margin-left: 6px; }
+        #desk-tools:is(:hover,[aria-expanded=true]) { background: #4488bb20; }
+        #desk-tools-menu {
+            position: fixed; inset: auto; margin: 0; padding: 5px; width: min(244px, 94vw); max-height: calc(100vh - 12px);
+            overflow: auto; border: 1px solid #8886; border-radius: 9px; box-shadow: 0 8px 28px #0003;
+            background: var(--mitmweb-bg, Canvas); color: var(--mitmweb-fg, CanvasText);
+        }
+        #desk-tools-menu button {
+            display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 6px 12px;
+            border: 0; border-radius: 5px; background: transparent; color: inherit; cursor: pointer; font: 14px/1.5 system-ui;
+        }
+        #desk-tools-menu button:hover, #desk-tools-menu:not(:has(button:hover)) button:focus-visible {
+            background: #186acb; color: white; outline: none;
+        }
+        #desk-tools-menu .tools-divider { position: relative; margin-top: 9px; }
+        #desk-tools-menu .tools-divider::before { content: ''; position: absolute; inset: -5px 5px auto; border-top: 1px solid #8885; }
+        #desk-tools-menu [data-count]::after, header nav.nav-tabs [data-count]::after {
+            content: attr(data-count); font-size: 11px; margin-left: 5px; padding: 1px 5px;
+            background: #4488bb24; border-radius: 8px;
+        }
+        header nav.nav-tabs [data-count="0"]::after { display: none; }
+        header nav.nav-tabs [data-count="暂停"]::after { color: var(--mitmweb-fg-muted); }
+        header nav.nav-tabs { overflow-x: auto; }
+        header nav.nav-tabs > * { flex-shrink: 0; white-space: nowrap; }
+        @media (max-width: 850px) { header nav.nav-tabs .desk-shortcut { display: none; } }
         #cert-panel { width: min(680px, 94vw); user-select: text; }
         .cert-guide { display: flex; gap: 24px; align-items: start; }
         #cert-panel img { flex: none; width: 165px; background: white; image-rendering: pixelated; border-radius: 8px; border: 1px solid #8884; }
@@ -212,70 +333,65 @@ function install(nav) {
         #cert-panel code { white-space: nowrap; user-select: all; }
     `;
     document.head.append(style);
-    const refresh = breakpoints.ruleEditor(panel, dialog, {
+    const ssl = breakpoints.ruleEditor(panel, dialog, {
         url: '/ssl-config',
         name: '域名',
-        describe: rule => rule.keyword === '*' ? '* · 全部解密' : rule.keyword,
+        describe: rule => rule.keyword + ':' + (rule.port || '*') +
+            (rule.match === 'keyword' && rule.keyword !== '*' ? ' · 包含' : ''),
         status(state) {
-            const enabled = state.rules.filter(rule => rule.enabled);
-            if (enabled.some(rule => rule.keyword === '*')) return '全部解密';
+            const enabled = state.rules.filter(rule => rule.enabled && !rule.exclude);
+            if (enabled.some(rule => rule.keyword === '*' && !rule.port) && !state.rules.some(rule => rule.enabled && rule.exclude)) return '全部解密';
             return enabled.length ? `已启用 ${enabled.length} 条` : '全部透传';
         },
         fill(form, rule) {
             form.elements.keyword.value = rule?.keyword ?? '';
+            form.elements.match.value = rule?.match ?? 'host';
+            form.elements.port.value = rule?.port ?? '';
+            form.elements.group.value = rule?.exclude ? 'exclude' : 'include';
         },
-        read: form => ({keyword: form.elements.keyword.value.trim()}),
+        read: form => ({
+            keyword: form.elements.keyword.value.trim(), port: form.elements.port.value,
+            match: form.elements.match.value, exclude: form.elements.group.value === 'exclude',
+        }),
     });
-    function addLink(name, content) {
-        const tab = document.createElement('a');
-        tab.href = '#';
-        tab.textContent = name;
-        tab.setAttribute('aria-controls', content.id);
-        nav.insertBefore(tab, nav.querySelector('.connection-indicator'));
-        return tab;
-    }
-    function addSettings(name, content, refresh) {
-        const tab = addLink(name, content);
-        tab.setAttribute('aria-haspopup', 'dialog');
+    const addTool = installTools(nav);
+    function addSettings(name, content, refresh, shortcut) {
         const title = content.querySelector('h2');
         title.id = content.id + '-title';
         content.setAttribute('aria-labelledby', title.id);
         content.insertAdjacentHTML('beforeend', '<form class="bp-actions" method="dialog"><button class="btn btn-default">关闭</button></form>');
         document.body.append(content);
         content.addEventListener('keydown', event => event.stopPropagation());
-        tab.addEventListener('click', event => {
-            event.preventDefault();
+        function open() {
             content.showModal();
             refresh?.();
-        });
-    }
-    function addTab(name, content, open) {
-        const tab = addLink(name, content);
-        content.classList.add('desk-panel');
-        content.addEventListener('keydown', event => event.stopPropagation());
-        header.append(content);
-        let previous;
+        }
+        addTool(name, open, content);
+        if (!shortcut) return;
+        const tab = document.createElement('a');
+        tab.className = 'desk-shortcut';
+        tab.href = '#';
+        tab.textContent = shortcut;
+        tab.setAttribute('aria-label', shortcut);
+        tab.setAttribute('aria-controls', content.id);
+        tab.setAttribute('aria-haspopup', 'dialog');
+        nav.insertBefore(tab, nav.querySelector('.connection-indicator'));
         tab.addEventListener('click', event => {
             event.preventDefault();
-            if (!content.hidden) return;
-            previous = nav.querySelector('a.active');
-            previous?.classList.remove('active');
-            tab.classList.add('active');
-            tab.setAttribute('aria-current', 'page');
-            content.hidden = false;
-            open?.();
+            open();
         });
-        nav.addEventListener('click', event => {
-            if (content.hidden || !event.target.closest('a:not([aria-haspopup="dialog"])') || tab.contains(event.target)) return;
-            content.hidden = true;
-            tab.classList.remove('active');
-            tab.removeAttribute('aria-current');
-            previous?.classList.add('active');
-        }, true);
     }
-    addSettings('SSL', panel, refresh);
-    addSettings('Cert', cert);
-    addTab('Breakpoints', breakpoints.panel, breakpoints.refresh);
+    panel.querySelector('#ssl-exclude').onclick = () => ssl.create({exclude: true});
+    addSettings('SSL Proxying', panel, ssl.refresh);
+    addSettings('Breakpoints', breakpoints.panel, breakpoints.editor.refresh, 'Breakpoints');
+    addSettings('Block List', blocks.panel, blocks.editor.refresh);
+    const views = installNavigator(root, {ssl, blocks: blocks.editor, breakpoints: breakpoints.editor});
+    addTool('Find in Session', () => views.find.click(), document.querySelector('#find-session'), true);
+    addTool('关注列表', () => views.manage.click());
+    addSettings('Cert · iPhone 证书', cert);
+    ssl.refresh();
+    blocks.editor.refresh();
+    breakpoints.editor.refresh();
     installSessions(nav);
     installRequestSplitter(root);
 }

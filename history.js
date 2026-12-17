@@ -1,3 +1,5 @@
+import {installFind} from './find-session.js';
+
 const source = document.querySelector('#records');
 const records = JSON.parse(source.textContent);
 source.remove();
@@ -20,7 +22,9 @@ function describe(record) {
     return {record, index, cells: [time, method, name, status, size]};
 }
 
+let selected;
 function show(row, item) {
+    selected = item.record;
     list.querySelector('[aria-selected=true]')?.removeAttribute('aria-selected');
     row.setAttribute('aria-selected', 'true');
     const {record, cells} = item;
@@ -50,6 +54,7 @@ function show(row, item) {
         const line = message.method ? `${message.method} ${message.path} ${message.http_version}` :
             `${message.http_version} ${message.status_code} ${message.reason}`;
         const group = block(label, message.body ?? '未保存正文');
+        group.dataset.side = label.toLowerCase();
         const start = document.createElement('pre');
         start.textContent = line;
         const headers = block(`Headers (${message.headers.length})`,
@@ -69,10 +74,12 @@ function render() {
     const query = search.value.trim().toLowerCase();
     const matches = items.filter(item => item.index.includes(query));
     count.textContent = `${matches.length} / ${items.length}`;
+    selected = null;
     list.replaceChildren();
     for (const item of matches) {
         const row = list.insertRow();
         row.tabIndex = 0;
+        row.dataset.record = item.record.id;
         for (const value of item.cells) row.insertCell().textContent = value;
         row.addEventListener('click', () => show(row, item));
         row.addEventListener('keydown', event => {
@@ -84,3 +91,22 @@ function render() {
 }
 search.addEventListener('input', render);
 render();
+
+const find = document.createElement('button');
+find.textContent = 'Find in Session…';
+search.before(find);
+installFind(find, () => records, () => selected ? [selected] : [], (record, field) => {
+    const locate = () => Array.from(list.rows).find(row => row.dataset.record === record.id);
+    if (!locate()) {
+        search.value = '';
+        render();
+    }
+    const row = locate();
+    row.click();
+    row.scrollIntoView({block: 'nearest'});
+    const [side, part] = field.split('.');
+    const group = detail.querySelector('[data-side="' + side + '"]');
+    if (part === 'headers') group.querySelector('details').open = true;
+    if (part !== 'url') group.scrollIntoView({block: 'start'});
+    return true;
+});

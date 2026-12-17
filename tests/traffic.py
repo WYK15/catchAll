@@ -305,6 +305,103 @@ async def check(master, log, page, state):
     assert any(item.get("request", {}).get("path") == "/secure1" and item["response"]["body"] == "done"
                for item in history)
     await check_keyword_change(master, log, state, server_tls)
+    await check_locations(master, log, page, state, server_tls)
+
+
+async def check_locations(master, log, page, state, server_tls):
+    await page.get_by_placeholder("Search", exact=True).fill("secure1")
+    row = page.locator("tr").filter(has_text="GET").first
+    await expect(row).to_contain_text("secure1")
+    await row.click(button="right")
+    await page.get_by_text("Focus", exact=True).click()
+    await page.get_by_text("Structure", exact=True).click()
+    tree = page.locator("#desk-tree")
+    await tree.locator("summary").filter(has_text="api.example.test").click(timeout=2500)
+    item = tree.locator("button").filter(has_text="secure1").first
+    await item.click()
+    await expect(page.locator(".flow-detail")).to_be_visible()
+    await item.click(button="right")
+    await page.get_by_text("Block URL…", exact=True).click()
+    await expect(page.locator("#block-host")).to_have_value("api.example.test")
+    await expect(page.locator("#block-path")).to_have_value("/secure1")
+    await page.locator("#block-port").fill("")
+    await page.locator("#block-dialog button[type=submit]").click()
+    await expect(page.locator("#block-dialog")).to_be_hidden()
+    await page.get_by_role("button", name="Tools", exact=True).click()
+    await page.get_by_role("menuitem", name="Block List").click()
+    await expect(page.locator("#block-list")).to_contain_text("/secure1")
+    async with page.expect_response(lambda response: response.url.endswith("/block-list") and response.request.method == "POST") as changed:
+        await page.locator(".rule-mode").select_option("403")
+    assert (await (await changed.value).json())["mode"] == "403"
+    await expect(page.locator("#block-panel")).not_to_have_attribute("inert", "")
+    await page.keyboard.press("Escape")
+    await page.get_by_text("Sequence", exact=True).click()
+    await expect(page.locator(".flow-table tr.selected")).to_contain_text("secure1")
+    await page.get_by_placeholder("Search", exact=True).fill("")
+
+    async def proxy(reader, writer):
+        await forward(master, destination, reader, writer)
+
+    log.set_rules([{"keyword": "*", "enabled": True},
+                   {"keyword": "other.?est", "match": "host", "enabled": True, "exclude": True}])
+    async with (await asyncio.start_server(origin, LOCAL, 0, ssl=server_tls) as secure,
+                await asyncio.start_server(proxy, LOCAL, 0) as listener):
+        destination = secure.sockets[0].getsockname()
+        relay = listener.sockets[0].getsockname()
+        trust = ssl.create_default_context(cafile=state / "mitmproxy-ca-cert.pem")
+        reader, writer = await asyncio.open_connection(*relay, ssl=trust, server_hostname="api.example.test")
+        writer.write(b"GET /secure1?x=1 HTTP/1.1\r\nHost: api.example.test\r\nConnection: close\r\n\r\n")
+        await writer.drain()
+        assert b"403" in await reader.readline()
+        writer.close()
+        await exchange(master, destination, "api.example.test", "allowed", state / "mitmproxy-ca-cert.pem")
+        await exchange(master, destination, "other.test", "opaque", state / "origin-ca-cert.pem")
+        log.blocks.update({"version": log.blocks.version, "rules": [
+            {"host": "*.test", "port": str(destination[1]), "enabled": True}]})
+        with TestCase().assertRaises((ConnectionResetError, ssl.SSLError)):
+            await asyncio.open_connection(*relay, ssl=ssl.create_default_context(cafile=state / "origin-ca-cert.pem"),
+                                          server_hostname="other.test")
+        assert any("Blocked · *.test" in record.comment for record in master.view)
+        log.blocks.update({"version": log.blocks.version, "rules": [
+            {"host": "api.example.test", "path": "/deny", "query": "id=?", "enabled": True}]})
+        reader, writer = await asyncio.open_connection(*relay, ssl=trust, server_hostname="api.example.test")
+        writer.write(b"GET /deny?id=2 HTTP/1.1\r\nHost: api.example.test\r\nConnection: close\r\n\r\n")
+        await writer.drain()
+        assert not await reader.read()
+        writer.close()
+        assert any(record.comment == "Blocked · api.example.test/deny" for record in master.view)
+        await exchange(master, destination, "api.example.test", "deny?id=22", state / "mitmproxy-ca-cert.pem")
+        for index in range(40):
+            await exchange(master, destination, "api.example.test", f"scroll/{index}", state / "mitmproxy-ca-cert.pem")
+        await page.get_by_placeholder("Search", exact=True).fill("scroll")
+        table = page.locator(".flow-table")
+        await expect(table.locator("tbody tr").filter(has_text="GET").first).to_be_visible()
+        await table.evaluate("table => table.scrollTop = table.scrollHeight")
+        last = table.locator("tr").filter(has_text="scroll/39")
+        await last.click(button="right", timeout=3000)
+        await page.get_by_text("Block URL…", exact=True).click()
+        await expect(page.locator("#block-path")).to_have_value("/scroll/39")
+        await page.keyboard.press("Escape")
+        await last.click()
+        await page.get_by_role("button", name="Find in Session…", exact=True).click()
+        dialog = page.locator("#find-session")
+        await dialog.get_by_label("查找内容").fill("/scroll/")
+        await dialog.get_by_role("button", name="Find", exact=True).click()
+        hit = dialog.locator(".find-results button").first
+        await hit.click()
+        await expect(table.locator("tr.selected")).to_contain_text("scroll/39")
+        await hit.dblclick()
+        await expect(table.locator("tr.selected")).to_contain_text("scroll/0")
+        await expect(table.locator("tr.selected")).to_be_in_viewport(ratio=0.5)
+        await expect(dialog).to_be_visible()
+        await dialog.get_by_text("Next", exact=True).click()
+        second = dialog.locator(".find-results button").nth(1)
+        await expect(second).to_have_attribute("aria-current", "true")
+        await second.press("Enter")
+        await expect(table.locator("tr.selected")).to_contain_text("scroll/1")
+        await expect(dialog).to_be_visible()
+        await dialog.get_by_role("button", name="关闭").click()
+        await expect(dialog).to_be_hidden()
 
 
 async def run():

@@ -111,7 +111,7 @@ class CaptureDesk:
         self.page.write_text(layout)
 
     async def request(self, flow: http.HTTPFlow):
-        if flow.request.host != DEMO:
+        if flow.request.host != DEMO or flow.response or flow.error:
             return
         if flow.intercepted:
             # The normal view update runs after this hook, but the UI needs it to resume.
@@ -148,12 +148,18 @@ class KeywordDesk(CaptureDesk):
 
     def restore_breakpoints(self):
         self.rules_path = self.state / "breakpoints.json"
-        self.rules, expression = build_breakpoints(load_rules(self.rules_path, [
+        data = load_rules(self.rules_path, [
             dict(enabled=True, request=True, response=False, method="POST",
                  host=DEMO, path="/echo", port="", protocol="", query="")
-        ]))
+        ])
+        if isinstance(data, list):
+            data = {"rules": data}
+        if not isinstance(data, dict) or not isinstance(data.get("enabled", True), bool):
+            raise ValueError("断点设置格式有误。")
+        self.enabled = data.get("enabled", True)
+        self.rules, expression = build_breakpoints(data.get("rules"))
         self.rules_version = 0
-        self.applied_filter = expression or None
+        self.applied_filter = (expression or None) if self.enabled else None
         return self.applied_filter
 
     def running(self):
@@ -166,23 +172,27 @@ class KeywordDesk(CaptureDesk):
             if command.get("version") != self.rules_version:
                 raise ValueError("规则已在其他页面更新，请重新打开断点设置。")
             rules, expression = build_breakpoints(command.get("rules"))
-            expression = expression or None
+            enabled = command.get("enabled", self.enabled)
+            if not isinstance(enabled, bool):
+                raise ValueError("断点开关格式有误。")
+            expression = (expression or None) if enabled else None
             previous = ctx.options.intercept, ctx.options.intercept_active
             try:
                 ctx.options.update(intercept=expression)
             except exceptions.OptionsError as error:
                 raise ValueError("抓包引擎无法应用此规则，请检查填写的条件。") from error
             try:
-                save_rules(self.rules_path, rules)
+                save_rules(self.rules_path, {"enabled": enabled, "rules": rules})
             except ValueError:
                 ctx.options.update(intercept=previous[0])
                 ctx.options.update(intercept_active=previous[1])
                 raise
+            self.enabled = enabled
             self.rules, self.applied_filter = rules, expression
             self.rules_version += 1
         elif action != "get":
             raise ValueError("未知的断点操作。")
-        return {"rules": self.rules, "version": self.rules_version,
+        return {"enabled": self.enabled, "rules": self.rules, "version": self.rules_version,
                 "manual": ctx.options.intercept != self.applied_filter,
                 "active": ctx.options.intercept_active}
 

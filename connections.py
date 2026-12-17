@@ -14,7 +14,7 @@ from mitmproxy.proxy import commands, events, layers
 from mitmproxy.proxy.layer import NextLayer
 from mitmproxy.tools.web import app
 from tornado.template import Template
-from rule_store import load_rules, save_rules
+from locations import Locations
 
 
 class RequestJSONView(JSONContentview):
@@ -34,6 +34,8 @@ class RequestJSONView(JSONContentview):
 
 
 def connection_json(record, data):
+    if isinstance(record, http.HTTPFlow):
+        data["url"] = record.request.pretty_url
     if "messages_meta" in data and "catchall_bytes" in record.metadata:
         data["messages_meta"]["contentLength"] = record.metadata["catchall_bytes"]
         end = record.client_conn.timestamp_end
@@ -110,33 +112,33 @@ class BreakpointConfig(app.RequestHandler):
             if not isinstance(payload, dict):
                 raise ValueError("断点规则格式有误。")
             self.write(self.master.addons.get("keyworddesk").breakpoints({
-                "action": "set", "rules": payload.get("rules"), "version": payload.get("version"),
+                **payload, "action": "set",
             }))
         except ValueError as error:
             self.set_status(400)
             self.write({"error": str(error)})
 
 
-class SslConfig(app.RequestHandler):
-    def initialize(self, connections):
+class LocationConfig(app.RequestHandler):
+    def initialize(self, connections, settings):
         self.connections = connections
+        self.locations = settings
 
     def get(self):
         self.set_header("Cache-Control", "no-store")
-        self.write({"keyword": self.connections.keyword, "rules": self.connections.rules,
-                    "version": self.connections.version})
+        data = dict(self.locations.config, version=self.locations.version)
+        if self.locations.ssl:
+            data["keyword"] = self.connections.keyword
+        self.write(data)
 
     def post(self):
         payload = self.json
         try:
-            if not isinstance(payload, dict):
-                raise ValueError("SSL 规则格式有误。")
-            if "rules" in payload:
-                if payload.get("version") != self.connections.version:
-                    raise ValueError("SSL 规则已在其他窗口更新，请重新编辑。")
-                self.connections.set_rules(payload["rules"])
+            if self.locations.ssl and isinstance(payload, dict) and "keyword" in payload and "rules" not in payload:
+                self.connections.set_keyword(payload["keyword"])
             else:
-                self.connections.set_keyword(payload.get("keyword"))
+                self.locations.update(payload)
+                self.connections.reconnect()
         except ValueError as error:
             self.set_status(400)
             self.write({"error": str(error)})
@@ -149,7 +151,6 @@ def history_records(contents):
     for record in io.FlowReader(BytesIO(contents)).stream():
         data = connection_json(record, app.flow_to_json(record))
         if isinstance(record, http.HTTPFlow):
-            data["url"] = record.request.pretty_url
             for side in ("request", "response"):
                 message = getattr(record, side)
                 if message is not None:
@@ -235,6 +236,7 @@ class ConnectionRecord:
         self.record = flow_class(context.client, context.server)
         self.record.metadata["catchall_bytes"] = 0
         self.record.comment = self.protocol + " · 握手中"
+        self.blocked = False
         self.decrypt: bool | None = None
         self.pending = None
         self.view.add([self.record])
@@ -259,6 +261,10 @@ class ConnectionRecord:
 
     def handle_event(self, event):
         client = self.record.client_conn
+        if self.blocked:
+            if not isinstance(event, events.ConnectionClosed):
+                yield commands.CloseConnection(client)
+            return
         if isinstance(event, events.DataReceived) and event.connection is client:
             self.count(len(event.data))
         for command in self.layer.handle_event(event):
@@ -270,7 +276,9 @@ class ConnectionRecord:
         if self.pending:
             self.pending.cancel()
         error = self.record.client_conn.error or self.record.server_conn.error
-        if error:
+        if self.blocked:
+            self.refresh()
+        elif error:
             self.record.error = flow.Error(error)
             parse_error = self.protocol == "QUIC" and error.startswith("Cannot parse QUIC header:")
             self.status("解析失败" if parse_error else "连接失败")
@@ -291,18 +299,18 @@ class ConnectionLog:
         self.matches_breakpoint = intercept.should_intercept
         intercept.should_intercept = self.should_intercept
         self.handlers = master.addons.get("proxyserver").connections
-        self.rules_path = Path(self.options.confdir) / "ssl-rules.json"
-        self.rules = []
-        self.version = 0
-        self.enabled_keywords = frozenset()
+        directory = Path(self.options.confdir)
+        self.ssl = Locations(directory / "ssl-rules.json", ssl=True)
+        self.blocks = Locations(directory / "block-list.json")
         self.active = {}
-        self.set_rules(load_rules(self.rules_path, []), persist=False)
         master.app.add_handlers(r".*", [
             (r"/", DeskIndex), (r"/flows(?:\.json)?", DeskFlows), (r"/updates", DeskUpdates),
             (r"/flows/dump", DeskDump),
             (r"/flows/(?P<flow_id>[0-9a-f\-]+)/replay", DeskReplay),
-            (r"/((?:ssl-tab|breakpoint-editor|history)\.js)", TabScript),
-            (r"/breakpoints", BreakpointConfig), (r"/ssl-config", SslConfig, {"connections": self}),
+            (r"/((?:ssl-tab|breakpoint-editor|history|navigator|block-list|find-session|find-worker)\.js)", TabScript),
+            (r"/breakpoints", BreakpointConfig),
+            (r"/ssl-config", LocationConfig, {"connections": self, "settings": self.ssl}),
+            (r"/block-list", LocationConfig, {"connections": self, "settings": self.blocks}),
         ])
         master.options.update(web_columns=["icon", "path", "method", "status", "size", "time", "timestamp", "comment"])
 
@@ -316,7 +324,23 @@ class ConnectionLog:
             self.skipped.update(records)
 
     def should_intercept(self, record):
-        return self.recording() and record not in self.skipped and self.matches_breakpoint(record)
+        return (self.recording() and record not in self.skipped
+                and "desk_block" not in record.metadata and self.matches_breakpoint(record))
+
+    def requestheaders(self, flow):
+        request = flow.request
+        address = flow.server_conn.address
+        rule = self.blocks.blocked(request.pretty_host, address[0] if address else request.host,
+                                   request.port, request.scheme, request.path)
+        if not rule or flow.response or flow.error:
+            return
+        flow.metadata["desk_block"] = rule
+        flow.comment = "Blocked · " + rule["host"] + rule["path"]
+        if self.blocks.config["mode"] == "403":
+            flow.response = http.Response.make(403, b"Blocked by catchAll")
+        else:
+            flow.kill()
+        self.view.update([flow])
 
     def next_layer(self, nextlayer):
         client = nextlayer.context.client
@@ -329,54 +353,51 @@ class ConnectionLog:
 
     @property
     def keyword(self):
-        if "*" in self.enabled_keywords:
+        active = self.ssl.active
+        if not active:
+            return ""
+        if any(rule["exclude"] or rule["port"] for rule in active):
+            return None
+        if any(rule["keyword"] == "*" for rule in active):
             return "*"
-        if len(self.enabled_keywords) <= 1:
-            return next(iter(self.enabled_keywords), "")
+        if len(active) == 1 and active[0]["match"] == "keyword":
+            return active[0]["keyword"]
         return None
-
-    def matches(self, host, address):
-        host = (host or "").lower()
-        address = address.lower()
-        return any(key == "*" or key in host or key in address for key in self.enabled_keywords)
 
     def set_keyword(self, keyword):
         self.set_rules([] if keyword == "" else [{"keyword": keyword, "enabled": True}])
 
-    def set_rules(self, items, *, persist=True):
-        if not isinstance(items, list):
-            raise ValueError("SSL 规则格式有误。")
-        rules = []
-        seen = set()
-        for item in items:
-            if not isinstance(item, dict) or not isinstance(item.get("enabled"), bool):
-                raise ValueError("SSL 规则格式有误。")
-            keyword = item.get("keyword")
-            if not isinstance(keyword, str) or not re.fullmatch(r"\*|[a-zA-Z0-9._-]{1,253}", keyword):
-                raise ValueError("请输入域名或 IPv4 关键词，或单独输入 * 以匹配全部。")
-            keyword = keyword.lower()
-            if keyword in seen:
-                raise ValueError("该规则已存在。")
-            seen.add(keyword)
-            rules.append({"keyword": keyword, "enabled": item["enabled"]})
-        if rules == self.rules:
-            return
-        if persist:
-            save_rules(self.rules_path, rules)
-        self.rules = rules
-        self.version += 1
-        self.enabled_keywords = frozenset(rule["keyword"] for rule in rules if rule["enabled"])
-        for client_id, entry in self.active.items():
-            client = entry.record.client_conn
-            if entry.decrypt is None or entry.decrypt == self.matches(client.sni, entry.record.server_conn.address[0]):
+    def set_rules(self, items):
+        self.ssl.update({"rules": items, "version": self.ssl.version})
+        self.reconnect()
+
+    def connection_policy(self, host, destination):
+        decrypt = self.ssl.decrypt(host, *destination)
+        # A 403 requires readable HTTP. Opaque connections can only be dropped.
+        if decrypt and self.blocks.config["mode"] == "403":
+            return decrypt, None
+        return decrypt, self.blocks.blocked(host, *destination, "https")
+
+    def reconnect(self):
+        for client_id, entry in list(self.active.items()):
+            if entry.decrypt is None or entry.blocked:
                 continue
-            handler = self.handlers[client_id]
-            if client in handler.transports:
+            client = entry.record.client_conn
+            decrypt, blocked = self.connection_policy(client.sni, entry.record.server_conn.address)
+            if entry.decrypt == decrypt and not blocked:
+                continue
+            handler = self.handlers.get(client_id)
+            if handler and client in handler.transports:
                 handler.close_connection(client)
                 entry.decrypt = None
 
     def tls_clienthello(self, data):
-        decrypt = self.matches(data.client_hello.sni, data.context.server.address[0])
+        decrypt, blocked = self.connection_policy(data.client_hello.sni, data.context.server.address)
+        if blocked and (entry := self.active.get(data.context.client.id)):
+            entry.blocked = True
+            entry.record.metadata["desk_block"] = blocked
+            entry.status("Blocked · " + blocked["host"])
+            return
         data.ignore_connection = not decrypt
         if entry := self.active.get(data.context.client.id):
             entry.decrypt = decrypt

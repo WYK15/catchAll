@@ -72,7 +72,7 @@ const server = http.createServer(async (req, res) => {
         const data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
         if (resource === 'config' && typeof data?.keyword !== 'string') return send(400, {error: '请输入关键词。'});
         const result = await engineCommand(resource === 'config' ? data.keyword.trim() :
-            {action:'set', rules:data?.rules, version:data?.version});
+            {action:'set', rules:data?.rules, version:data?.version, enabled:data?.enabled});
         send(result.error ? 400 : 200, result);
     } catch (err) {
         send(err instanceof SyntaxError ? 400 : 503, {error:
