@@ -9,10 +9,12 @@ from pathlib import Path
 from weakref import WeakSet
 
 from mitmproxy import contentviews, exceptions, flow, http, io, tcp, udp
+from mitmproxy.addons import export
 from mitmproxy.contentviews._view_json import JSONContentview
 from mitmproxy.proxy import commands, events, layers
 from mitmproxy.proxy.layer import NextLayer
 from mitmproxy.tools.web import app
+from mitmproxy.utils import strutils
 from tornado.template import Template
 from locations import Locations
 
@@ -146,6 +148,23 @@ class LocationConfig(app.RequestHandler):
         self.get()
 
 
+def history_exports(record):
+    if not isinstance(record, http.HTTPFlow):
+        return {}
+    names = ["raw_request", "raw_response", "curl", "httpie"]
+    if record.websocket and record.request and record.response:
+        names.append("raw")
+    result = {}
+    for name in names:
+        try:
+            content = export.formats[name](record)
+        except exceptions.CommandError:
+            continue
+        content = strutils.always_bytes(content, "utf8", "surrogateescape")
+        result[name] = strutils.always_str(content, "utf8", "backslashreplace")
+    return result
+
+
 def history_records(contents):
     records = []
     for record in io.FlowReader(BytesIO(contents)).stream():
@@ -155,6 +174,7 @@ def history_records(contents):
                 message = getattr(record, side)
                 if message is not None:
                     data[side]["body"] = message.get_text(strict=False)
+            data["exports"] = history_exports(record)
         messages = getattr(record, "messages", ())
         if isinstance(record, http.HTTPFlow) and record.websocket:
             messages = record.websocket.messages

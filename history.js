@@ -22,15 +22,130 @@ function describe(record) {
     return {record, index, cells: [time, method, name, status, size]};
 }
 
+const exportOptions = [
+    ['raw_request', 'Copy raw request'],
+    ['raw_response', 'Copy raw response'],
+    ['raw', 'Copy raw request and response'],
+    ['curl', 'Copy as cURL'],
+    ['httpie', 'Copy as HTTPie'],
+];
+
+function exportValue(record, key) {
+    const exports = record.exports;
+    if (!exports) return undefined;
+    if (Object.hasOwn(exports, key)) return exports[key];
+    if (key === 'raw') {
+        const parts = [exports.raw_request, exports.raw_response].filter(part => part !== undefined);
+        return parts.length ? parts.join('\r\n\r\n') : undefined;
+    }
+    return undefined;
+}
+
+async function copyText(text) {
+    if (navigator.clipboard?.writeText) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return;
+        } catch {
+            // Fall through to legacy copy when clipboard API is unavailable or denied.
+        }
+    }
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    try {
+        if (!document.execCommand('copy')) throw new Error('copy failed');
+    } finally {
+        area.remove();
+    }
+}
+
+let closeExportMenu = null;
+document.addEventListener('click', event => {
+    if (closeExportMenu && !event.target.closest('.export-bar')) closeExportMenu();
+});
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && closeExportMenu) closeExportMenu();
+});
+
+function buildExportBar(record) {
+    const bar = document.createElement('div');
+    bar.className = 'export-bar';
+    const status = document.createElement('span');
+    status.className = 'export-status';
+    status.setAttribute('role', 'status');
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'export-trigger';
+    trigger.textContent = 'Export ▾';
+    trigger.title = 'Export flow.';
+    trigger.setAttribute('aria-haspopup', 'menu');
+    trigger.setAttribute('aria-expanded', 'false');
+    const isHttp = record.type === 'http';
+    trigger.disabled = !isHttp;
+    const menu = document.createElement('div');
+    menu.className = 'export-menu';
+    menu.setAttribute('role', 'menu');
+    menu.hidden = true;
+    let timer;
+    const close = () => {
+        menu.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+        if (closeExportMenu === close) closeExportMenu = null;
+    };
+    const feedback = text => {
+        clearTimeout(timer);
+        status.textContent = text;
+        timer = setTimeout(() => { status.textContent = ''; }, 2000);
+    };
+    for (const [key, label] of exportOptions) {
+        const value = isHttp ? exportValue(record, key) : undefined;
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.setAttribute('role', 'menuitem');
+        option.textContent = label;
+        option.disabled = value === undefined;
+        option.addEventListener('click', async () => {
+            close();
+            try {
+                await copyText(value);
+                feedback('已复制');
+            } catch {
+                feedback('复制失败');
+            }
+        });
+        menu.append(option);
+    }
+    trigger.addEventListener('click', () => {
+        if (!menu.hidden) {
+            close();
+            return;
+        }
+        closeExportMenu?.();
+        menu.hidden = false;
+        trigger.setAttribute('aria-expanded', 'true');
+        closeExportMenu = close;
+    });
+    bar.append(status, trigger, menu);
+    return bar;
+}
+
 let selected;
 function show(row, item) {
+    closeExportMenu?.();
     selected = item.record;
     list.querySelector('[aria-selected=true]')?.removeAttribute('aria-selected');
     row.setAttribute('aria-selected', 'true');
     const {record, cells} = item;
+    const head = document.createElement('div');
+    head.className = 'detail-head';
     const title = document.createElement('h3');
     title.textContent = cells[2];
-    detail.replaceChildren(title);
+    head.append(title, buildExportBar(record));
+    detail.replaceChildren(head);
     detail.scrollTop = 0;
     function block(label, value, open = true) {
         const group = document.createElement('details');

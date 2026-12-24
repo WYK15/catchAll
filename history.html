@@ -21,7 +21,19 @@
         tbody tr { cursor: pointer; }
         tbody tr:hover { background: #3782cc1a; }
         tbody tr[aria-selected=true] { background: #2469aa; color: white; }
-        h3 { font-size: 14px; overflow-wrap: anywhere; }
+        h3 { font-size: 14px; overflow-wrap: anywhere; margin: 0; }
+        .detail-head { display: flex; align-items: flex-start; gap: 12px; padding: 14px 0 10px; }
+        .detail-head h3 { flex: 1; min-width: 0; padding-top: 3px; }
+        .export-bar { position: relative; display: flex; align-items: center; gap: 8px; flex: none; }
+        .export-status { font-size: 12px; opacity: .8; white-space: nowrap; }
+        .export-trigger { padding: 4px 10px; border: 1px solid #8886; border-radius: 5px; background: #8881; color: inherit; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+        .export-trigger:hover:not(:disabled) { background: #3782cc1a; border-color: #3782cc80; }
+        .export-trigger:disabled { opacity: .45; cursor: default; }
+        .export-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; min-width: 230px; padding: 4px; border: 1px solid #8886; border-radius: 6px; background: Canvas; box-shadow: 0 8px 24px #0003; display: flex; flex-direction: column; }
+        .export-menu[hidden] { display: none; }
+        .export-menu button { padding: 6px 10px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; white-space: nowrap; }
+        .export-menu button:hover:not(:disabled), .export-menu button:focus-visible:not(:disabled) { background: #2469aa; color: white; outline: none; }
+        .export-menu button:disabled { opacity: .45; cursor: default; }
         pre { font: 13px/1.55 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
         details { padding: 12px 0; border-top: 1px solid #8884; }
         summary { cursor: pointer; font-weight: 600; }

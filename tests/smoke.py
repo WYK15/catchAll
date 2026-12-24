@@ -175,6 +175,33 @@ def check_sessions(capture, demo):
     subset.locator("tbody tr").last.click()
     expect(subset.locator("article")).to_contain_text("message=after")
     expect(subset.locator("article")).to_contain_text("Response")
+    export_button = subset.get_by_role("button", name="Export ▾", exact=True)
+    expect(export_button).to_be_enabled()
+    export_button.click()
+    export_menu = subset.get_by_role("menu")
+    expect(export_menu.get_by_role("menuitem")).to_have_text([
+        "Copy raw request",
+        "Copy raw response",
+        "Copy raw request and response",
+        "Copy as cURL",
+        "Copy as HTTPie",
+    ])
+    subset.keyboard.press("Escape")
+    expect(export_menu).to_be_hidden()
+    subset.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    for item_name, expected in [
+        ("Copy as cURL", "curl "),
+        ("Copy as HTTPie", "http POST "),
+        ("Copy raw request", "POST /echo HTTP/"),
+        ("Copy raw response", "HTTP/1.1 200 OK"),
+        ("Copy raw request and response", "message=after"),
+    ]:
+        export_button.click()
+        export_menu.get_by_role("menuitem", name=item_name, exact=True).click()
+        expect(export_menu).to_be_hidden()
+        expect(subset.locator(".export-status")).to_have_text("已复制")
+        copied = subset.evaluate("() => navigator.clipboard.readText()")
+        assert expected in copied, (item_name, copied)
     check_find(subset, history=True)
     capture.locator(".flow-table tbody tr").filter(has_text="POST").last.click()
     capture.get_by_text("Structure", exact=True).click()
