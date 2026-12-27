@@ -9,7 +9,7 @@ from catchall import Problem
 from catchall.analysis.query import execute
 from catchall.analysis.records import summary
 from catchall.analysis.statistics import overview
-from catchall.platforms.unix import address, check_directory
+from catchall.platforms.ipc import listen
 from catchall.protocol.commands import RULES
 from catchall.protocol.parser import parse
 
@@ -26,7 +26,6 @@ class Control:
         self.traffic_hosts = set(hosts)
         self.instance = secrets.token_hex(12)
         view = master.view
-        self.path = address(state)
         self.view = view
         self.log = getattr(desk, "connections", None)
         self.server = None
@@ -38,11 +37,8 @@ class Control:
         self.session = secrets.token_hex(12)
 
     async def running(self):
-        directory = self.path.parent
         try:
-            directory.mkdir(mode=0o700, exist_ok=True)
-            check_directory(directory)
-            self.server = await asyncio.start_unix_server(self.handle, path=self.path)
+            self.server = await listen(self.state, self.handle)
             if self.permissions:
                 audit(self, "start", sorted(self.permissions))
         except (OSError, Problem):
@@ -54,11 +50,6 @@ class Control:
     def done(self):
         if self.server:
             self.server.close()
-            self.path.unlink(missing_ok=True)
-            try:
-                self.path.parent.rmdir()
-            except OSError:
-                pass
 
     def offset(self, mark):
         if not mark:

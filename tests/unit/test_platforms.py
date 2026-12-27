@@ -39,3 +39,28 @@ class PlatformTests(unittest.TestCase):
             with self.assertRaises(Problem) as caught:
                 export_session(None, SimpleNamespace(name=name))
             self.assertEqual(caught.exception.code, "INVALID_ARGUMENT")
+
+
+class TransportTests(unittest.IsolatedAsyncioTestCase):
+    async def test_large_reply_and_shutdown(self):
+        import asyncio
+        import json
+        from catchall.control.client import exchange
+        from catchall.platforms.ipc import listen, exists
+
+        async def handle(reader, writer):
+            request = json.loads(await reader.readline())
+            writer.write(json.dumps([request["version"], "x" * 100000]).encode() + b"\n")
+            await writer.drain()
+            writer.close()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp).resolve()
+            server = await listen(state, handle)
+            try:
+                results = await asyncio.gather(*(exchange(state, ["status"], 1, None) for _ in range(3)))
+                self.assertEqual(results, [[1, "x" * 100000]] * 3)
+            finally:
+                server.close()
+            await asyncio.sleep(.05)
+            self.assertFalse(exists(state))

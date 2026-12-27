@@ -50,3 +50,7 @@ Web、演示、完整模式配对服务分别使用回环端口 18765、18766、
 macOS 继续使用用户目录中的 `Library/Application Support/MacPacketLab`。Linux 使用 `$XDG_STATE_HOME/catchall`，变量为空或为相对路径时使用用户目录中的 `.local/state/catchall`。Windows 使用 `%LOCALAPPDATA%\catchAll`。CLI 和 MCP 的 `--state-dir` 指向同一目录。
 
 优先让程序创建目录。已有目录在 Unix 上须归当前用户所有且组和其他人无权限，在 Windows 上须归当前用户所有，仅允许本人、系统和管理员访问。程序不会修改已有目录的 ACL。实例锁跟随进程持有的文件句柄，退出后可复用目录，无需删除锁文件。导出拒绝设备名、备用数据流和目录路径，同名文件不会被覆盖。
+
+## 本机通信
+
+macOS 沿用原 Unix socket 地址。Linux 优先使用当前用户私有的 `XDG_RUNTIME_DIR`，未指定或路径过长时使用临时目录下的私有子目录。Windows 使用仅限当前用户的本机命名管道，拒绝远程客户端，连接方也会检查管道属主。Windows 适配依赖 CPython 3.12 的 Proactor 实现，升级 Python 时需重跑并发、大响应和退出测试。控制协议仍是每连接一条 JSON 请求和一条响应，控制服务不监听 TCP。
