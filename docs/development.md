@@ -1,14 +1,18 @@
 # 开发与测试
 
-在项目根目录运行。完整抓包台和浏览器端到端测试使用 macOS，浏览器测试需要已安装 Google Chrome。uv 根据 [pyproject.toml](../pyproject.toml) 和 [uv.lock](../uv.lock) 准备 Python 3.12 和依赖。
+先安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)。下面的源码命令适用于 macOS、Linux 和 Windows。完整源码回归套件在 macOS 上运行，浏览器测试需要 Google Chrome。
 
 ```sh
+git clone https://github.com/WYK15/catchAll.git
+cd catchAll
 uv sync --locked --group test
 uv run --locked catchall --version
-./catchall doctor
+uv run --locked catchall doctor
 ```
 
 CLI 应返回版本，诊断应返回成功的 JSON。未启动抓包台时 `running` 为 `false`。命令分发、实时引擎和前端资源的关系见[架构说明](architecture.md)。
+
+运行 `uv run --locked catchall start --confirm --browser` 启动抓包台。macOS 也可双击仓库中的 `start.command`。下载的单文件程序请放在仓库外，避免覆盖源码脚本。
 
 ## 选择测试
 

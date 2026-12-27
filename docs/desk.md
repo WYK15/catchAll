@@ -67,7 +67,7 @@ Request 正文选择 `View → Auto` 时，即使缺少 Content-Type 或标为�
 完整模式默认开始抓取。点击顶部「暂停抓取」，手机流量继续转发，SSL 规则保持生效，停止记录新请求和新连接，也不触发新断点。已记录的请求仍可收到响应，已暂停的断点仍需点 Resume 放行。点「开始抓取」继续记录，暂停期间的请求不会补录。所有实时窗口共用同一个开关。
 
 - 点击 Capture 右侧的 `Clear` 或 Flow 工具栏的 `Delete All` 会立即清空当前服务的全部记录和事件日志，包括被搜索隐藏的记录。已保存的文件不受影响。
-- `File → Save` 保存当前全部记录，文件名按 Mac 本地时间生成，例如 `20261214_153020.mitm`。
+- `File → Save` 保存当前全部记录，文件名按电脑本地时间生成，例如 `20261214_153020.mitm`。
 - `File → Save filtered` 只保存当前搜索匹配的记录。
 - `File → Open...` 在新的浏览器标签页中只读查看历史文件。可以打开多个文件，各自搜索、查看请求和响应，实时窗口继续抓取。
 
@@ -91,7 +91,7 @@ Request 正文选择 `View → Auto` 时，即使缺少 Content-Type 或标为�
 
 验证证书时，添加并启用 `192.0.2.1`，在 iPhone 访问 `https://192.0.2.1/`。
 
-关键词服务生成的隧道将 IPv4 路由设为 `0.0.0.0/0`。改关键词只需在 Mac 上操作，iPhone 无需重新扫码。IPv6 沿用原网络。换用新的 Mac 端点或从分流模式切换到全 IPv4 模式时，需要重新导入配置。
+完整模式生成的隧道将 IPv4 路由设为 `0.0.0.0/0`。改关键词只需在电脑上操作，iPhone 无需重新扫码。IPv6 沿用原网络。换用新的电脑端点或从分流模式切换到全 IPv4 模式时，需要重新导入配置。
 
 ## 设置断点
 
@@ -103,19 +103,19 @@ Request 正文选择 `View → Auto` 时，即使缺少 Content-Type 或标为�
 
 ## 其他启动方式
 
-双击 `start.command` 默认进入完整模式，转发全部 IPv4，按 SSL 规则解密。运行 `./start.command --help` 查看选项。切换模式前先退出正在运行的实例，路由范围改变后需要重新扫码更新隧道配置。下面的独立抓包台启动方式会打开配对页，并提供「在 Mac 上试发请求」入口，可以先在 Mac 上验证断点。
+运行 `./catchall start --help` 查看选项。Windows 使用 `./catchall.exe`。macOS 源码用户也可双击 `start.command` 进入完整模式。切换模式前先退出已有实例，路由范围改变后重新扫码。下面的独立模式配对页提供「在电脑上试发请求」入口，可先在本机验证断点。
 
 | 命令 | 隧道路由 |
 | --- | --- |
-| `./start.command --standalone` | 仅演示地址 `192.0.2.1`。 |
-| `./start.command --standalone --host api.dev.example.com` | 演示地址和启动时解析出的目标 IPv4。多个域名可重复传入 `--host`。 |
-| `./start.command --standalone --all` | 全部 IPv4，并对经过隧道的新 HTTPS 连接尝试解密。 |
+| `./catchall start --confirm --browser --standalone` | 仅演示地址 `192.0.2.1`。 |
+| `./catchall start --confirm --browser --standalone --host api.dev.example.com` | 演示地址和启动时解析出的目标 IPv4。多个域名可重复传入 `--host`。 |
+| `./catchall start --confirm --browser --standalone --all` | 全部 IPv4，并对经过隧道的新 HTTPS 连接尝试解密。 |
 
-两个模式都可用 `--endpoint` 指定手机能够访问的 Mac IPv4 地址，用 `--state-dir` 指定独立的配对和证书目录。分流模式下，手机若解析到其他 IP，连接会沿用原网络。
+两个模式都可用 `--endpoint` 指定手机能够访问的电脑 IPv4 地址，用 `--state-dir` 指定独立的配对和证书目录。分流模式下，手机若解析到其他 IP，连接会沿用原网络。
 
 ## 排查连接
 
-- **手机打不开演示页**。先确认隧道已启用，Mac 服务仍在运行，手机可通过 UDP 51820 访问配对页显示的端点。访客 Wi-Fi 的设备隔离可能阻止手机访问 Mac。
+- **手机打不开演示页**。先确认隧道已启用，电脑上的服务仍在运行，手机可通过 UDP 51820 访问配对页显示的端点。访客 Wi-Fi 的设备隔离可能阻止手机访问电脑。
 - **HTTP 正常，HTTPS 看不到正文**。检查 SSL 中是否勾选了匹配目标域名的规则，再用上面的 `https://192.0.2.1/` 验证证书，并确认 App 已重连且接受抓包证书。
 - **启动提示端口占用**。两种启动方式共用本机抓包窗口 18765、演示入口 18766 和 UDP 51820。完整模式另外使用本机端口 18767。先退出已有实例。
-- **本机文件**。WireGuard 密钥和抓包 CA 保存在当前用户主目录下的 `Library/Application Support/MacPacketLab`（默认状态目录）。抓包记录保存在当前会话中，可在退出前从 mitmweb 导出。
+- **本机文件**。WireGuard 密钥和抓包 CA 保存在[当前用户的状态目录](architecture.md#本机状态与实例锁)。抓包记录保存在当前会话中，可在退出前从 mitmweb 导出。

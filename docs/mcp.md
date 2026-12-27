@@ -1,12 +1,12 @@
 # 通过 MCP 查询抓包
 
-客户端按需启动 `catchall mcp serve`，通过标准输入输出交换消息，不监听网络端口。源码版使用 [CLI 的运行环境](cli.md)，也可用[单文件 CLI](releases.md) 替换下方的 `"$PWD/catchall"`。MCP 和 Skill 可独立使用。
+[单文件程序](../README.md#下载安装)已内置只读 MCP 服务。客户端按需启动 `catchall mcp serve`，通过标准输入输出交换消息，不监听网络端口，也不会自动启动抓包台。MCP 和 Skill 可独立使用。
 
 ## 选择数据来源
 
-下面以 macOS 源码版和 Codex 为例，从项目根目录选择一条注册命令。用 `codex mcp list` 检查配置，在新会话中确认可用工具。切换模式时先用 `codex mcp remove catchall` 移除原注册。
+下面以 Codex 为例，从程序目录选择一条注册命令。Windows PowerShell 将 `"$PWD/catchall"` 改成 `"$PWD/catchall.exe"`。用 `codex mcp list` 检查配置，在新会话中确认可用工具。切换模式时先用 `codex mcp remove catchall` 移除原注册。
 
-- 只查询实时记录（8 个工具）。先启动本机抓包台。若自定义过状态目录，在 `serve` 后追加和启动时相同的 `--state-dir`。
+- 只查询实时记录（8 个工具）。先在另一终端运行 `./catchall start --confirm`。若自定义过状态目录，在 `serve` 后追加和启动时相同的 `--state-dir`。
 
   ```sh
   codex mcp add catchall -- "$PWD/catchall" mcp serve

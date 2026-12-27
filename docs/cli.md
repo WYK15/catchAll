@@ -1,8 +1,8 @@
 # 命令行与 Agent
 
-在 macOS 上安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)，从项目根目录使用 `./catchall`。命令复用抓包台的 uv 锁文件，默认返回 JSON。成功时读取 `data`，失败时查看 `error.code`。以下示例中提取 JSON 字段的小脚本需要 Python 3。
+按[下载安装](../README.md#下载安装)准备程序，在程序目录运行 `./catchall`。Windows PowerShell 用 `./catchall.exe`。从[源码](development.md)运行时，可将命令前缀换成 `uv run --locked catchall`。
 
-如需只读工具，可直接[配置 MCP](mcp.md)。使用[单文件程序](releases.md#本地构建)时，把示例中的 `./catchall` 换成可执行文件路径，跳过 uv 安装。已发布的 rc.1 不能启动抓包台。当前源码及其构建的单文件程序共用启动入口，Windows 使用 `./dist/catchall.exe`，也可用 `uv run --locked catchall` 调用源码。
+CLI 默认返回 JSON。成功时读取 `data`，失败时查看 `error.code`。以下示例使用 POSIX shell，提取 JSON 字段的辅助脚本需要 Python 3。如需只读工具，可直接[配置 MCP](mcp.md)。
 
 | 想做的事 | 从这里开始 |
 | --- | --- |
@@ -16,7 +16,7 @@
 ## 在 Agent 中使用
 
 1. 将完整的 [catchall-mitm](../skills/catchall-mitm/SKILL.md) 目录放入客户端的技能目录，保留 `agents/`、`references/` 和 `examples/`。这一项涵盖实时抓包和离线分析，无需配置 `AGENTS.md`。从旧版迁移时，在客户端停用旧的 `catchall` 和 `mitm-analysis`，将显式调用改为 `$catchall-mitm`。终端命令仍为 `./catchall`。
-2. 让 Agent 在项目根目录执行 `./catchall doctor`。单独复制 Skill 不会安装 CLI。当 `data.offline` 为 `true` 时即可分析文件，`data.running` 为 `false` 表示在所选状态目录下未连接到实时服务。
+2. 让 Agent 在程序目录执行 `./catchall doctor`。单独复制 Skill 不会安装 CLI。当 `data.offline` 为 `true` 时即可分析文件，`data.running` 为 `false` 表示在所选状态目录下未连接到实时服务。
 3. 可以直接问“帮我分析 `./sample.mitm` 里失败的请求，列出状态码和记录 ID”，也可以用 `$catchall-mitm` 显式指定。把文件名换成已授权的抓包文件。实时任务请说明状态目录，无需提供配对二维码或网页访问地址。
 
 用 `doctor` 可查看平台、架构、是否打包、通信方式和状态目录是否存在。它不创建目录或启动服务。`engine` 检查原生模块能否定位，`resources` 检查主要网页资源，实际运行需用 `start` 验证。Linux 无图形桌面时跳过自动打开浏览器，仍可用 CLI 控制。
@@ -55,7 +55,7 @@
 
 ## 实时分析
 
-使用 `./start.command` 启动后，在另一个终端执行 `./catchall status`。如果指定过 `--state-dir`，每条实时命令都要使用同一目录。命令通过本机 Unix socket 连接，不新增网络端口。`--standalone` 独立模式没有完整抓包台的 TLS/QUIC 连接摘要，可查看 `data.connection_summaries`。
+使用 `./catchall start --confirm --browser` 启动后，在另一个终端执行 `./catchall status`。如果指定过 `--state-dir`，每条实时命令都要使用同一目录。macOS 和 Linux 通过 Unix socket 连接，Windows 使用本机命名管道，不新增网络端口。`--standalone` 独立模式没有完整抓包台的 TLS/QUIC 连接摘要，可查看 `data.connection_summaries`。
 
 **操作已经发生**时，按时间查找。以下示例只列出最近五分钟的 HTTP 请求。
 
@@ -86,15 +86,15 @@ mark=$(./catchall capture mark | python3 -c 'import json,sys; print(json.load(sy
 
 ## 授权控制抓包台
 
-`./catchall start --confirm` 默认运行完整模式，不自动打开浏览器。加 `--browser` 打开配对页。使用 `--standalone` 时可按[独立模式](desk.md#其他启动方式)指定 `--host` 或 `--all`。两种模式默认只开放 CLI 查询。需要控制时，先确定本次任务允许的操作，再从项目根目录启动完整抓包台。下面用独立状态目录演示，开放录制、保存和停止权限。首次使用这个目录时需重新配对手机。
+`./catchall start --confirm` 默认运行完整模式，不自动打开浏览器。加 `--browser` 打开配对页。使用 `--standalone` 时可按[独立模式](desk.md#其他启动方式)指定 `--host` 或 `--all`。两种模式默认只开放 CLI 查询。需要控制时，先确定本次任务允许的操作，再从程序目录启动完整抓包台。下面用独立状态目录演示，开放录制、保存和停止权限。首次使用这个目录时需重新配对手机。
 
 ```sh
 ./catchall start --state-dir ./desk-state --browser --allow capture --allow save --allow stop --confirm
 ```
 
-启动后输出一行 JSON，服务在前台运行。加 `--browser` 可打开配对页。按 Control-C 退出，或在另一终端用已授权的 `stop`。同一台 Mac 上已有实例时不要重复启动。权限仅对当前进程生效，不能由后续命令追加。启动时的 `--allow` 对能访问该 socket 的同一系统用户下的所有客户端有效，`--confirm` 表示调用方已确认该操作，不验证用户身份。
+启动后输出一行 JSON，服务在前台运行。加 `--browser` 可打开配对页。按 Control-C 退出，或在另一终端用已授权的 `stop`。同一台电脑上已有实例时不要重复启动。权限仅对当前进程生效，不能由后续命令追加。启动时的 `--allow` 对能访问该控制通道的同一系统用户下的所有客户端有效，`--confirm` 表示调用方已确认该操作，不验证用户身份。
 
-第二个终端也从项目根目录执行命令。检查 `data.permissions` 和 `data.recording`，确认服务与预期一致。
+第二个终端也从程序目录执行命令。检查 `data.permissions` 和 `data.recording`，确认服务与预期一致。
 
 ```sh
 ./catchall status --state-dir ./desk-state

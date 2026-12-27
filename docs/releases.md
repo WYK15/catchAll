@@ -1,17 +1,19 @@
 # 构建、验收与发布
 
-当前源码构建的单文件程序内含 Python、抓包引擎、网页资源、CLI 和只读 MCP 服务。运行时无需另装 uv 或 Node.js。[Skill](cli.md#在-agent-中使用) 按目录单独安装。已发布的 rc.1 仅支持下表中的功能，不能启动抓包台。
+v0.1.0-rc.2 的单文件程序内含 Python、抓包引擎、网页资源、CLI 和只读 MCP 服务。运行时无需另装 uv 或 Node.js。[Skill](cli.md#在-agent-中使用) 按目录单独安装。
 
 ## 选择平台
 
 [GitHub Actions 发布工作流](../.github/workflows/release.yml) 与手动候选验证共用[四平台构建任务](../.github/workflows/binary.yml)。分支和标签推送不触发工作流，拉取请求只跑源码测试。表中列出的是验收范围。确认某个版本可用时，请检查该提交的对应任务和产物。
 
-| 产物后缀 | 运行环境 | rc.1 验收范围 |
+| 产物后缀 | 验收环境 | 本机通信 |
 | --- | --- | --- |
-| `macos-arm64` | macOS 15，Apple Silicon | 离线、连接本机抓包台、MCP |
-| `linux-x64` | Ubuntu 24.04，x86-64 | 离线 CLI 和 MCP |
-| `linux-arm64` | Ubuntu 24.04，ARM64 | 离线 CLI 和 MCP |
-| `windows-x64.exe` | Windows Server 2025，x86-64 | 离线 CLI 和 MCP |
+| `macos-arm64` | macOS 15，Apple Silicon | Unix socket |
+| `linux-x64` | Ubuntu 24.04，x86-64 | Unix socket |
+| `linux-arm64` | Ubuntu 24.04，ARM64 | Unix socket |
+| `windows-x64.exe` | Windows Server 2025，x86-64 | 命名管道 |
+
+[rc.2 候选验证](https://github.com/WYK15/catchAll/actions/runs/52094672846)覆盖四个平台的单文件启动、完整和独立模式、回环请求、录制、导出回读、停服及 MCP 查询。未覆盖 iPhone 真机配对或 Windows 跨账户隔离。网页和 TLS、HTTP/3 的源码回归在 macOS 上运行。
 
 Intel Mac 暂不在矩阵内。当前锁定的 `argon2-cffi-bindings` 和 `cryptography` 缺少 macOS x86-64 预编译包。Linux 验收仅覆盖表中系统，未验证旧版 glibc 或 Alpine。
 
@@ -47,7 +49,7 @@ uv run --locked python tests/integration/mcp_stdio.py dist/catchall.exe --offlin
 ## 发布版本
 
 1. 确认用户已授权构建具体版本。更新 `src/catchall/__init__.py` 中的 `__version__` 和下载说明，按功能分批提交。确认提交后，在同一提交推送匹配的版本标签。仅推送标签不会构建。
-2. 在 Actions 的 **Release build** 中选择该提交所在的分支，填入完整标签（如 `v0.1.0-rc.1`），勾选 **Build all four targets and prepare the release draft**。也可以将已确认且包含新工作流的标签赋给 `tag`，直接指定标签，避免分支前移影响构建。
+2. 在 Actions 的 **Release build** 中选择该提交所在的分支，填入完整标签（如 `v0.1.0-rc.2`），勾选 **Build all four targets and prepare the release draft**。也可以将已确认且包含新工作流的标签赋给 `tag`，直接指定标签，避免分支前移影响构建。
 
    ```sh
    gh workflow run release.yml --ref "$tag" -f release_tag="$tag" -f confirm_build=true
