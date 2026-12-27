@@ -21,6 +21,17 @@ class PlatformTests(unittest.TestCase):
                 os.environ["XDG_STATE_HOME"] = "/custom"
                 self.assertEqual(default_state(), Path("/custom/catchall"))
 
+    @unittest.skipUnless(os.name == "posix", "Unix socket discovery")
+    def test_mcp_environment(self):
+        from catchall.platforms.unix import address
+
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+            state = Path(tmp) / "state"
+            with patch.object(sys, "platform", "linux"), patch.dict(os.environ, XDG_RUNTIME_DIR=tmp):
+                server = address(state)
+                del os.environ["XDG_RUNTIME_DIR"]
+                self.assertEqual(address(state), server)
+
     def test_lock(self):
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp) / "本机 state"

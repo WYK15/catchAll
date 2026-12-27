@@ -1,5 +1,4 @@
 import asyncio
-import sys
 import hashlib
 import os
 from pathlib import Path
@@ -8,13 +7,8 @@ from pathlib import Path
 def address(state):
     # macOS limits sockaddr_un.sun_path to 104 bytes, even for long state directories.
     key = hashlib.sha256(os.fsencode(state)).hexdigest()[:24]
-    base = Path("/tmp")
-    if sys.platform.startswith("linux"):
-        runtime = Path(os.environ.get("XDG_RUNTIME_DIR", ""))
-        if runtime.is_absolute() and len(os.fsencode(runtime)) < 50:
-            check_directory(runtime)
-            base = runtime
-    return base / f"catchall-{os.getuid()}-{key}" / "control.sock"
+    # MCP clients strip XDG_RUNTIME_DIR. Derive the same private endpoint in both processes.
+    return Path("/tmp") / f"catchall-{os.getuid()}-{key}" / "control.sock"
 
 
 def check_directory(directory):

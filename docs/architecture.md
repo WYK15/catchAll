@@ -53,4 +53,4 @@ macOS 继续使用用户目录中的 `Library/Application Support/MacPacketLab`�
 
 ## 本机通信
 
-macOS 沿用原 Unix socket 地址。Linux 优先使用当前用户私有的 `XDG_RUNTIME_DIR`，未指定或路径过长时使用临时目录下的私有子目录。Windows 使用仅限当前用户的本机命名管道，拒绝远程客户端，连接方也会检查管道属主。Windows 适配依赖 CPython 3.12 的 Proactor 实现，升级 Python 时需重跑并发、大响应和退出测试。控制协议仍是每连接一条 JSON 请求和一条响应，控制服务不监听 TCP。
+macOS 和 Linux 根据用户 ID 和状态目录在系统临时目录下定位私有 Unix socket，检查目录属主与权限。MCP 客户端可能过滤环境变量，因此地址不依赖 `XDG_RUNTIME_DIR`。自定义 `XDG_STATE_HOME` 时请给 MCP 显式指定同一个 `--state-dir`。Windows 使用仅限当前用户的本机命名管道，拒绝远程客户端，连接方也会检查管道属主。Windows 适配依赖 CPython 3.12 的 Proactor 实现，升级 Python 时需重跑并发、大响应和退出测试。控制协议仍是每连接一条 JSON 请求和一条响应，控制服务不监听 TCP。
