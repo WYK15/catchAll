@@ -1,15 +1,13 @@
 """macOS WireGuard capture desk, using mitmweb for flow inspection and editing."""
-import asyncio
 import html
 import json
-import sys
-import webbrowser
 
 from mitmproxy import ctx, exceptions, http
 
 from catchall.config import DEMO, PREVIEW_PORT, VPN_PORT
 from catchall.rules.breakpoints import build_breakpoints
 from catchall.rules.storage import load_rules, save_rules
+from catchall.web.handlers.pairing import start_pairing
 from catchall.web.resources import template
 
 from .wireguard import pairing_qr
@@ -29,13 +27,6 @@ class CaptureDesk:
         self.endpoint = endpoint
         self.open_browser = open_browser
         self.page = state / "连接设备.html"
-
-    def running(self):
-        self.write_pairing_page(ctx.master.web_url)
-        scope = "全部 IPv4" if not self.hosts else "仅演示地址" if self.hosts == [DEMO] else "演示地址和指定目标"
-        print(f"独立抓包台已启动（{scope}）。配对页：{self.page}\n按 Control-C 停止。", flush=True)
-        if self.open_browser:
-            webbrowser.open(self.page.as_uri())
 
     def write_pairing_page(self, web_url):
         layout = template("standalone.html").decode("utf-8")
@@ -82,7 +73,20 @@ class CaptureDesk:
 
 
 class KeywordDesk(CaptureDesk):
-    """Serve the Node UI over the parent's private stdin/stdout pipes."""
+    """Full desk settings shared by the pairing service, mitmweb and CLI."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.page = self.state / "关键词配置.html"
+
+    def write_pairing_page(self, web_url):
+        self.qr = pairing_qr(self.state, self.hosts, self.endpoint, self.routes)
+        self.pairing = start_pairing(self)
+
+    def done(self):
+        if hasattr(self, "pairing"):
+            self.pairing.stop()
+        super().done()
 
     def restore_breakpoints(self):
         self.rules_path = self.state / "breakpoints.json"
@@ -99,10 +103,6 @@ class KeywordDesk(CaptureDesk):
         self.rules_version = 0
         self.applied_filter = (expression or None) if self.enabled else None
         return self.applied_filter
-
-    def running(self):
-        self.qr = pairing_qr(self.state, self.hosts, self.endpoint, self.routes)
-        self.control_task = asyncio.create_task(self.read_keywords())
 
     def breakpoints(self, command):
         action = command.get("action")
@@ -137,29 +137,3 @@ class KeywordDesk(CaptureDesk):
     def config(self):
         return {"keyword": self.connections.keyword, "qr": self.qr, "webUrl": ctx.master.web_url,
                 "endpoint": f"{self.endpoint}:{VPN_PORT}"}
-
-    async def read_keywords(self):
-        reader = asyncio.StreamReader()
-        transport, _ = await asyncio.get_running_loop().connect_read_pipe(
-            lambda: asyncio.StreamReaderProtocol(reader), sys.stdin.buffer)
-        try:
-            print(json.dumps(self.config()), flush=True)
-            while line := await reader.readline():
-                try:
-                    command = json.loads(line)
-                    if isinstance(command, str):
-                        self.connections.set_keyword(command)
-                        result = self.config()
-                    elif command == {"action": "config"}:
-                        result = self.config()
-                    else:
-                        result = self.breakpoints(command)
-                except ValueError as error:
-                    result = {"error": str(error)}
-                print(json.dumps(result), flush=True)
-        finally:
-            transport.close()
-            ctx.master.shutdown()
-
-    def done(self):
-        self.control_task.cancel()

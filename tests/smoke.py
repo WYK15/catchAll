@@ -23,6 +23,20 @@ def check_config(page):
     expect(page.locator("#endpoint")).to_contain_text("127.0.0.1:51820")
     page.wait_for_function("document.getElementById('qr').naturalWidth > 0")
     expect(page.locator("#desk")).to_be_visible()
+    # Check only status codes and cache policy. Never include the pairing URL in assertions.
+    results = page.evaluate("""async () => {
+        const post = (path, body, type = 'application/json') =>
+            fetch(path, {method: 'POST', headers: {'Content-Type': type}, body});
+        const config = await fetch('config');
+        const rules = await fetch('breakpoints');
+        return [config.headers.get('cache-control'), rules.status,
+                (await fetch('/config')).status,
+                (await post('config', '{}', 'text/plain')).status,
+                (await post('config', '{')).status,
+                (await post('config', 'x'.repeat(2049))).status,
+                (await post('breakpoints', '{"version":-1,"rules":[]}')).status];
+    }""")
+    assert results == ["no-store", 200, 404, 403, 400, 413, 400], results
 
 
 def send_demo(demo):

@@ -3,7 +3,7 @@
 ## Preserve the two launch modes
 
 - Keep the full desk and standalone launcher working independently. The full desk adds connection summaries, persistent rules and recording controls. Check capability differences before sharing behavior across modes.
-- Reserve the engine's stdout in keyword-control mode for the startup JSON and one reply per input line. Send diagnostics to stderr. An extra line can misalign every subsequent reply in `server.mjs`.
+- Keep the pairing server and capture engine in one Python event loop. For `catchall start`, emit one startup JSON reply after the listeners are ready. Send diagnostics to stderr.
 - Keep CLI stdout machine-readable. Preserve error codes and nonzero exits on failures. Offline file queries must work with the desk stopped and leave the live session untouched.
 
 ## Keep capture behavior consistent

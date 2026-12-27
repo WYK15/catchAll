@@ -84,7 +84,7 @@ mark=$(./catchall capture mark | python3 -c 'import json,sys; print(json.load(sy
 
 ## 授权控制抓包台
 
-原有启动方式默认只开放 CLI 查询。需要控制时，先确定本次任务允许的操作，再从项目根目录启动完整抓包台。下面用独立状态目录演示，开放录制、保存和停止权限。首次使用这个目录时需重新配对手机。
+源码版 `./catchall start --confirm` 默认运行完整模式，不自动打开浏览器。加 `--browser` 打开配对页。使用 `--standalone` 时可按[独立模式](desk.md#其他启动方式)指定 `--host` 或 `--all`。两种模式默认只开放 CLI 查询。需要控制时，先确定本次任务允许的操作，再从项目根目录启动完整抓包台。下面用独立状态目录演示，开放录制、保存和停止权限。首次使用这个目录时需重新配对手机。
 
 ```sh
 ./catchall start --state-dir ./desk-state --browser --allow capture --allow save --allow stop --confirm

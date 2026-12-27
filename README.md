@@ -21,7 +21,7 @@ macOS 预览版未经 Developer ID 签名和公证，系统可能阻止打开。
 
 ## 快速开始
 
-Mac 安装 [Node.js 20+](https://nodejs.org/) 和 [uv](https://docs.astral.sh/uv/getting-started/installation/)，iPhone 安装 [WireGuard](https://www.wireguard.com/install/)。让手机和 Mac 连到可互访的同一网络。
+Mac 安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)，iPhone 安装 [WireGuard](https://www.wireguard.com/install/)。让手机和 Mac 连到可互访的同一网络。
 
 ```sh
 git clone https://github.com/WYK15/catchAll.git

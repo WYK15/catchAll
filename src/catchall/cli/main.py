@@ -1,9 +1,6 @@
 import json
-import os
-import re
 import shutil
 import sys
-from pathlib import Path
 
 from mitmproxy import version
 
@@ -23,26 +20,9 @@ def run(argv, default_state, *, launcher=False):
     if (a.permission or a.op == "start") and not a.confirm:
         raise Problem("CONFIRM_REQUIRED", "请在获授权后指定 --confirm。")
     if a.op == "start":
-        if sys.platform != "darwin" or getattr(sys, "frozen", False):
-            raise Problem("UNSUPPORTED_CAPABILITY", "启动抓包台需要 macOS 源码版。")
-        if bool(a.traffic_host) != ("traffic" in a.allow):
-            raise Problem("INVALID_ARGUMENT", "traffic 权限必须同时指定 --traffic-host。")
-        launcher = Path(__file__).resolve().parents[3] / "start.command"
-        command = [str(launcher), "--cli", "--state-dir", str(state)]
-        if not a.browser:
-            command.append("--no-browser")
-        if a.endpoint:
-            command.append("--endpoint=" + a.endpoint)
-        for permission in a.allow:
-            command.append("--allow=" + permission)
-        for host in a.traffic_host:
-            if not re.fullmatch(r"[a-zA-Z0-9._-]{1,253}", host):
-                raise Problem("INVALID_ARGUMENT", "请填写完整主机名。")
-            command.append("--traffic-host=" + host.lower())
-        try:
-            os.execv(launcher, command)
-        except OSError:
-            raise Problem("START_FAILED", "无法执行启动脚本。") from None
+        from .launch import launch
+        launch(a, state, machine=True)
+        return None
     if a.op == "doctor":
         data = dict(python=sys.version.split()[0], mitmproxy=version.VERSION,
                     node=bool(shutil.which("node")), uv=bool(shutil.which("uv")), offline=True)

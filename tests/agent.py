@@ -5,6 +5,7 @@
 """Black-box test of the shipped CLI using synthetic flows and an isolated loopback desk."""
 import gzip
 import json
+import socket
 from pathlib import Path
 import subprocess
 import tempfile
@@ -90,7 +91,10 @@ def live():
             while not (Path(tmp) / "关键词配置.html").exists():
                 assert service.poll() is None and time.monotonic() < deadline
                 time.sleep(.1)
-            assert call("status")["mode"] == "full"
+            initial = call("status")
+            assert initial["mode"] == "full"
+            call("start", "--endpoint", "127.0.0.1", "--confirm", error="START_FAILED")
+            assert call("status")["session_id"] == initial["session_id"]
             call("capture", "pause", "--confirm", error="PERMISSION_DENIED")
             mark = call("capture", "mark")["mark"]
             with subprocess.Popen([ROOT / "catchall", "flows", "wait", "--after", mark, "--path",
@@ -130,6 +134,14 @@ def standalone():
 
 with tempfile.TemporaryDirectory() as tmp:
     offline()
+    call("start", "--host", "demo.test", "--confirm", error="INVALID_ARGUMENT")
+    with socket.socket() as occupied:
+        occupied.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        occupied.bind(("127.0.0.1", 18767))
+        occupied.listen()
+        call("start", "--confirm", "--endpoint", "127.0.0.1", error="START_FAILED")
+        assert not (Path(tmp) / "关键词配置.html").exists()
+        call("status", error="SERVICE_NOT_RUNNING")
     live()
     standalone()
 print("PASS: CLI offline, privacy, search, analytics, compare, live mark/wait, shutdown")

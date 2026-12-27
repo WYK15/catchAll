@@ -35,7 +35,7 @@ uv run --no-project --script tests/mcp_stdio.py dist/catchall.exe --offline-only
 ## 验收
 
 - **离线**。测试把程序复制到仓库外含中文和空格的目录，生成两份合成抓包。检查 2 条 HTTP、1 条 TLS、1 条 503 错误，核对中文搜索、脱敏、分页、文件对比、损坏文件和越界访问。成功输出 `PASS: MCP stdio, 7 offline tools`。测试客户端需要 uv，被测程序独立运行。
-- **实时**。macOS 上先准备 Node.js 20+，确认端口空闲，再执行 `uv run --no-project --script tests/mcp_stdio.py dist/catchall`。测试用源码启动临时抓包台，通过回环请求验证 10 个工具及并发等待。此项不覆盖 iPhone 真机配对。
+- **实时**。macOS 上确认端口空闲，再执行 `uv run --no-project --script tests/mcp_stdio.py dist/catchall`。测试用源码启动临时抓包台，通过回环请求验证 10 个工具及并发等待。此项不覆盖 iPhone 真机配对。
 - **源码回归**。在安装 Google Chrome 的 Mac 上，按[工作流](../.github/workflows/test.yml) 的 `test` 任务依次执行。页面、网络协议、CLI、控制权限和 MCP 套件共用端口，不要与正在使用的抓包台并行运行。
 
 只跑回归测试时，在 Actions 选择 **Test and build catchAll → Run workflow**，保留默认选项，版本标签留空。

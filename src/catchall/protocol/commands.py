@@ -11,7 +11,11 @@ def configure(p, group, op):
     p.set_defaults(permission=None)
     if op == "start":
         p.add_argument("--endpoint")
-        p.add_argument("--browser", action="store_true")
+        p.add_argument("--browser", action=argparse.BooleanOptionalAction, help="打开本机配对页")
+        p.add_argument("--standalone", action="store_true", help="独立模式，默认仅转发演示地址")
+        scope = p.add_mutually_exclusive_group()
+        scope.add_argument("--host", action="append", default=[], help="独立模式额外转发的域名或 IPv4，可重复指定")
+        scope.add_argument("--all", action="store_true", help="独立模式转发全部 IPv4，并尝试解密 HTTPS")
         p.add_argument("--allow", choices=PERMISSIONS, action="append", default=[])
         p.add_argument("--traffic-host", action="append", default=[], help="允许编辑、放行或重放的完整主机名")
         p.add_argument("--confirm", action="store_true")
