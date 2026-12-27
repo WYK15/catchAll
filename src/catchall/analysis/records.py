@@ -6,7 +6,7 @@ from urllib.parse import parse_qsl
 
 from mitmproxy import http
 
-from . import Problem
+from catchall import Problem
 
 PRIVATE = re.compile(
     r"auth|cookie|pass|secret|token|session|credential|signature|key(?!word)|csrf|jwt|"

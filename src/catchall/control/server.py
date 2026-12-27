@@ -1,31 +1,20 @@
-"""Local permission-scoped control socket, owned by the running desk."""
+"""Own the local control socket for one desk instance."""
 import asyncio
-import hashlib
 import json
 import logging
-import os
-from pathlib import Path
 import secrets
 import time
 
-from . import Problem
-from .actions import audit, perform
-from .commands import RULES
-from .cli import parse
-from .query import execute, overview
-from .records import summary
+from catchall import Problem
+from catchall.analysis.query import execute
+from catchall.analysis.records import summary
+from catchall.analysis.statistics import overview
+from catchall.platforms.unix import address, check_directory
+from catchall.protocol.commands import RULES
+from catchall.protocol.parser import parse
 
-
-def address(state):
-    # macOS limits sockaddr_un.sun_path to 104 bytes, even for long state directories.
-    key = hashlib.sha256(os.fsencode(state)).hexdigest()[:24]
-    return Path("/tmp") / f"catchall-{os.getuid()}-{key}" / "control.sock"
-
-
-def check_directory(directory):
-    stat = directory.lstat()
-    if directory.is_symlink() or stat.st_uid != os.getuid() or stat.st_mode & 0o077:
-        raise PermissionError
+from .actions import perform
+from .audit import audit
 
 
 class Control:

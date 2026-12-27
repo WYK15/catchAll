@@ -25,7 +25,8 @@ from mitmproxy_rs import udp
 from playwright.async_api import async_playwright, expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from catchall.connections import ConnectionLog, ConnectionRecord, history_records
+from catchall.engine.connections import ConnectionLog, ConnectionRecord
+from catchall.web.routes import history_records, install_routes
 
 LOCAL = "127.0.0.1"
 
@@ -410,6 +411,7 @@ async def run():
         master.options.update(web_port=18768, web_host=LOCAL, web_open_browser=False,
                               connection_strategy="lazy", upstream_cert=False, server=False)
         log = ConnectionLog(master)
+        install_routes(master, log)
         master.addons.add(log)
         await master.running()
         try:

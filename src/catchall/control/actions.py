@@ -1,56 +1,14 @@
-"""Mutations run on the desk event loop and reuse the same settings as the UI."""
 from copy import deepcopy
-from datetime import datetime, timezone
-import json
-import os
-from pathlib import Path
-import tempfile
 
-from mitmproxy import http, io
+from mitmproxy import http
 
-from . import Problem
-from .commands import RULES
-from .query import matches
-from .records import safe_path, summary
+from catchall import Problem
+from catchall.analysis.records import safe_path
+from catchall.engine.replay import replay_flow
+from catchall.protocol.commands import RULES
+from catchall.sessions.writer import export_session
 
-
-def audit(control, action, result):
-    event = dict(time=datetime.now(timezone.utc).isoformat(), instance=control.instance,
-                 action=action, result=result)
-    path = control.state / "agent-operations.jsonl"
-    try:
-        fd = os.open(path, os.O_APPEND | os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
-        with os.fdopen(fd, "a") as stream:
-            stream.write(json.dumps(event) + "\n")
-    except OSError:
-        raise Problem("AUDIT_FAILED", "操作日志不可写，请检查状态目录并核对实际状态。") from None
-
-
-def export_session(control, a):
-    if not a.name.endswith(".mitm") or Path(a.name).name != a.name or a.name.startswith("."):
-        raise Problem("INVALID_ARGUMENT", "仅接受不带目录的 .mitm 文件名。")
-    offset = control.offset(a.after)
-    flows = control.view.resolve("@all")[offset:]
-    directory = control.state / "captures"
-    count = 0
-    try:
-        directory.mkdir(mode=0o700, exist_ok=True)
-        if directory.is_symlink():
-            raise Problem("INVALID_ARGUMENT", "保存目录不能是符号链接。")
-        with tempfile.NamedTemporaryFile(dir=directory) as stream:
-            writer = io.FlowWriter(stream)
-            for flow in flows:
-                if matches(summary(flow), a):
-                    writer.add(flow)
-                    count += 1
-            stream.flush()
-            os.fsync(stream.fileno())
-            os.link(stream.name, directory / a.name)
-    except FileExistsError:
-        raise Problem("FILE_EXISTS", "文件已存在，请使用新文件名。") from None
-    except OSError:
-        raise Problem("SAVE_FAILED", "无法保存抓包文件。") from None
-    return dict(file="captures/" + a.name, count=count, redacted=False)
+from .audit import audit
 
 
 def modify(data, a):
@@ -129,7 +87,6 @@ def traffic(control, a, body):
     if host not in control.traffic_hosts or a.host.lower() != host or f.request.pretty_host.lower() != host:
         raise Problem("PERMISSION_DENIED", "目标主机与启动授权或当前请求不一致。")
     if a.op == "replay":
-        from .connections import replay_flow
         if f.intercepted or not (f.response or f.error) or (control.log and not control.log.recording()):
             raise Problem("FLOW_STATE", "请在录制开启时选择已结束的请求。")
         try:

@@ -1,69 +1,24 @@
 """macOS WireGuard capture desk, using mitmweb for flow inspection and editing."""
-import argparse
 import asyncio
-import base64
-import fcntl
 import html
-import io
-import ipaddress
 import json
-import logging
-import os
-from pathlib import Path
-import re
-import signal
-import socket
 import sys
 import webbrowser
+from pathlib import Path
 
-from mitmproxy import ctx, exceptions, http, options
-from mitmproxy.tools.web import app
-from mitmproxy.tools.web.master import WebMaster
-from mitmproxy_rs import wireguard
-import segno
-from catchall import DEFAULT_STATE
-from .breakpoints import build_breakpoints
-from .connections import ConnectionLog
-from .rule_store import load_rules, save_rules
+from mitmproxy import ctx, exceptions, http
 
-DEMO = "192.0.2.1"
-WEB_PORT = 18765
-PREVIEW_PORT = 18766
-VPN_PORT = 51820
-DEMO_BREAKPOINT = r"~q & ~m POST & ~d ^192\.0\.2\.1$ & ~u /echo$"
+from catchall.config import DEMO, PREVIEW_PORT, VPN_PORT
+from catchall.rules.breakpoints import build_breakpoints
+from catchall.rules.storage import load_rules, save_rules
+
+from .wireguard import pairing_qr
+
 DEMO_FORM = """<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>测试请求</title><h1>测试请求</h1>
 <form method="post" action="/echo"><label>消息 <input name="message" value="before"></label>
 <button>发送到 /echo</button></form><p>在 Mac 抓包窗口点 Resume 放行，此页会显示收到的内容。需要改消息时，可先点 Edit。</p></html>"""
-
-
-def lan_ip():
-    # UDP connect selects an interface without sending a datagram.
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.connect(("192.0.2.2", 9))
-        return sock.getsockname()[0]
-
-
-def host_routes(names):
-    hosts = {DEMO}
-    routes = {DEMO}
-    for raw in names:
-        name = raw.rstrip(".").lower().encode("idna").decode()
-        if not re.fullmatch(r"[a-z0-9.-]+", name):
-            raise ValueError(f"请输入 IPv4 地址或域名：{raw}")
-        routes.update(item[4][0] for item in socket.getaddrinfo(
-            name, None, socket.AF_INET, socket.SOCK_STREAM))
-        hosts.add(name)
-    return sorted(hosts), sorted(routes)
-
-
-class CertificateQR(app.RequestHandler):
-    def get(self):
-        image = io.BytesIO()
-        segno.make(f"http://{DEMO}/ca.cer", micro=False).save(image, kind="png", scale=5)
-        self.set_header("Content-Type", "image/png")
-        self.write(image.getvalue())
 
 
 class CaptureDesk:
@@ -82,24 +37,10 @@ class CaptureDesk:
         if self.open_browser:
             webbrowser.open(self.page.as_uri())
 
-    def pairing_qr(self):
-        keys = json.loads((self.state / "wireguard.conf").read_text())
-        dns = "" if self.hosts else "DNS = 10.0.0.53\n"
-        config = (
-            f"[Interface]\nPrivateKey = {keys['client_key']}\nAddress = 10.0.0.1/32\n{dns}\n"
-            f"[Peer]\nPublicKey = {wireguard.pubkey(keys['server_key'])}\n"
-            f"Endpoint = {self.endpoint}:{VPN_PORT}\n"
-            f"AllowedIPs = {', '.join(self.routes)}\n"
-            "PersistentKeepalive = 25\n"
-        )
-        qr = io.BytesIO()
-        segno.make(config, micro=False).save(qr, kind="png", scale=5)
-        return base64.b64encode(qr.getvalue()).decode()
-
     def write_pairing_page(self, web_url):
-        layout = (Path(__file__).parent / "web/templates/pair.html").read_text(encoding="utf-8")
+        layout = (Path(__file__).parents[1] / "web/templates/pair.html").read_text(encoding="utf-8")
         for key, value in {
-            "QR": self.pairing_qr(), "DESK": html.escape(web_url, quote=True),
+            "QR": pairing_qr(self.state, self.hosts, self.endpoint, self.routes), "DESK": html.escape(web_url, quote=True),
             "PREVIEW": f"http://127.0.0.1:{PREVIEW_PORT}/",
             "DEMO": DEMO, "ENDPOINT": f"{self.endpoint}:{VPN_PORT}",
             "HOSTS": html.escape(", ".join(self.hosts)) if self.hosts else "全部 IPv4 域名及地址",
@@ -160,7 +101,7 @@ class KeywordDesk(CaptureDesk):
         return self.applied_filter
 
     def running(self):
-        self.qr = self.pairing_qr()
+        self.qr = pairing_qr(self.state, self.hosts, self.endpoint, self.routes)
         self.control_task = asyncio.create_task(self.read_keywords())
 
     def breakpoints(self, command):
@@ -222,65 +163,3 @@ class KeywordDesk(CaptureDesk):
 
     def done(self):
         self.control_task.cancel()
-
-
-async def run(args):
-    state = args.state_dir.expanduser().resolve()
-    os.umask(0o077)
-    state.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with (state / "instance.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise ValueError("抓包台已在运行。请先停止当前实例，再用新的目标配置启动。")
-        if args.all:
-            hosts, routes = [], ["0.0.0.0/0"]
-        else:
-            hosts, addresses = host_routes(args.host)
-            routes = [ip + "/32" for ip in addresses]
-        endpoint = str(ipaddress.IPv4Address(args.endpoint or lan_ip()))
-        desk_class = KeywordDesk if args.keyword_control else CaptureDesk
-        desk = desk_class(state, hosts, routes, endpoint, not args.no_browser)
-        desk.page.unlink(missing_ok=True)
-        opts = options.Options(confdir=str(state))
-        master = WebMaster(opts, with_termlog=False)
-        intercept = DEMO_BREAKPOINT if args.all else r"~q & ~m POST & ~u /echo$"
-        if args.keyword_control:
-            intercept = desk.restore_breakpoints()
-            master.app.add_handlers(r".*", [(r"/cert-qr\.png", CertificateQR)])
-            desk.connections = ConnectionLog(master)
-            master.addons.add(desk.connections)
-        from catchall.control import Control
-        master.addons.add(Control(state, master, desk, args.allow, args.traffic_host))
-        master.addons.add(desk)
-        opts.update(
-            mode=[f"wireguard@{endpoint}:{VPN_PORT}",
-                  f"reverse:http://{DEMO}@127.0.0.1:{PREVIEW_PORT}"],
-            web_host="127.0.0.1", web_port=WEB_PORT, web_open_browser=False,
-            connection_strategy="lazy", upstream_cert=False,
-            allow_hosts=[rf"^{re.escape(h)}(:[0-9]+)?$" for h in hosts],
-            intercept=intercept,
-        )
-        loop = asyncio.get_running_loop()
-        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-            loop.add_signal_handler(sig, master.shutdown)
-        await master.run()
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Mac 抓包台")
-    scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--host", action="append", default=[], help="调试服务的域名或 IPv4，可重复指定")
-    scope.add_argument("--all", action="store_true", help="让所有 IPv4 目标走 VPN，并取消域名过滤")
-    parser.add_argument("--endpoint", help="iPhone 可访问的 Mac 局域网 IPv4")
-    parser.add_argument("--state-dir", type=Path, default=DEFAULT_STATE)
-    parser.add_argument("--no-browser", action="store_true")
-    from catchall.commands import PERMISSIONS
-    parser.add_argument("--allow", choices=PERMISSIONS, action="append", default=[])
-    parser.add_argument("--traffic-host", action="append", default=[])
-    parser.add_argument("--keyword-control", action="store_true", help=argparse.SUPPRESS)
-    logging.basicConfig(level=logging.WARNING)
-    try:
-        asyncio.run(run(parser.parse_args()))
-    except (OSError, ValueError) as error:
-        sys.exit(f"启动失败：{error}")

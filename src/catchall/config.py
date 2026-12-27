@@ -1,0 +1,5 @@
+DEMO = "192.0.2.1"
+WEB_PORT = 18765
+PREVIEW_PORT = 18766
+VPN_PORT = 51820
+DEMO_BREAKPOINT = r"~q & ~m POST & ~d ^192\.0\.2\.1$ & ~u /echo$"

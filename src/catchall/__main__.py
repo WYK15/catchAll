@@ -2,7 +2,7 @@
 import sys
 
 from catchall import DEFAULT_STATE
-from catchall.cli import main
+from catchall.cli.main import main
 
 
 def entrypoint():
