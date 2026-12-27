@@ -4,6 +4,8 @@
 
 已有 `.mitm` 文件可直接[下载 CLI](#下载安装)，离线分析或接入 [MCP](docs/mcp.md)。要从 iPhone 抓取新流量，请按[快速开始](#快速开始)启动 macOS 抓包台。
 
+当前开发版可[自行构建单文件程序](docs/releases.md#本地构建)。运行 `./dist/catchall start --confirm --browser` 启动完整抓包台，加 `--standalone` 启动独立模式。Windows 用 `./dist/catchall.exe`。下方 rc.1 下载版不含启动功能。
+
 ## 下载安装
 
 在 [v0.1.0-rc.1 预览版](https://github.com/WYK15/catchAll/releases/tag/v0.1.0-rc.1) 的 **Assets** 下载对应程序和 `SHA256SUMS`。单文件程序内含 CLI 和只读 MCP 服务，无需安装 Python、uv 或 Node.js。它可以分析本地文件，在 Mac 上还可查询已运行的抓包台。

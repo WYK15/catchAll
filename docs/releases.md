@@ -1,12 +1,12 @@
 # 构建、验收与发布
 
-单文件程序提供 CLI 和只读 MCP 服务，内含 Python 和查询依赖。离线分析无需另装 uv、Node.js 或抓包台。macOS 上还能连接已运行的抓包台。`start` 需要[源码版](../README.md#快速开始)。[Skill](cli.md#在-agent-中使用) 按目录单独安装。
+当前源码构建的单文件程序内含 Python、抓包引擎、网页资源、CLI 和只读 MCP 服务。运行时无需另装 uv 或 Node.js。[Skill](cli.md#在-agent-中使用) 按目录单独安装。已发布的 rc.1 仅支持下表中的功能，不能启动抓包台。
 
 ## 选择平台
 
 [GitHub Actions 发布工作流](../.github/workflows/release.yml) 仅在手动确认发布构建后生成以下程序。分支和标签推送不触发工作流，拉取请求只跑源码测试。表中列出的是验收范围。确认某个版本可用时，请检查该提交的对应任务和产物。
 
-| 产物后缀 | 运行环境 | 验收范围 |
+| 产物后缀 | 运行环境 | rc.1 验收范围 |
 | --- | --- | --- |
 | `macos-arm64` | macOS 15，Apple Silicon | 离线、连接本机抓包台、MCP |
 | `linux-x64` | Ubuntu 24.04，x86-64 | 离线 CLI 和 MCP |
@@ -35,7 +35,7 @@ uv run --locked python tests/integration/mcp_stdio.py dist/catchall.exe --offlin
 ## 验收
 
 - **离线**。测试把程序复制到仓库外含中文和空格的目录，生成两份合成抓包。检查 2 条 HTTP、1 条 TLS、1 条 503 错误，核对中文搜索、脱敏、分页、文件对比、损坏文件和越界访问。成功输出 `PASS: MCP stdio, 7 offline tools`。测试客户端需要 uv，被测程序独立运行。
-- **实时**。macOS 上确认端口空闲，再执行 `uv run --locked python tests/integration/mcp_stdio.py dist/catchall`。测试用源码启动临时抓包台，通过回环请求验证 10 个工具及并发等待。此项不覆盖 iPhone 真机配对。
+- **实时**。确认端口空闲，先运行 `uv run --locked python tests/e2e/binary.py dist/catchall`，再执行 `uv run --locked python tests/integration/mcp_stdio.py dist/catchall`。Windows 使用 `dist/catchall.exe`。前者将程序复制到独立目录，限制 PATH，验证完整和独立模式、实例锁、录制、规则、导出、停止和离线回读。后者用被测程序启动临时抓包台，通过回环请求验证 10 个工具及并发等待。此项不覆盖 iPhone 真机配对。
 - **源码回归**。在安装 Google Chrome 的 Mac 上，按[工作流](../.github/workflows/test.yml) 的 `test` 任务依次执行。页面、网络协议、CLI、控制权限和 MCP 套件共用端口，不要与正在使用的抓包台并行运行。
 
 只跑回归测试时，在 Actions 选择 **Source tests → Run workflow**。
