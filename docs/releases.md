@@ -4,7 +4,7 @@
 
 ## 选择平台
 
-[GitHub Actions 发布工作流](../.github/workflows/release.yml) 仅在手动确认发布构建后生成以下程序。分支和标签推送不触发工作流，拉取请求只跑源码测试。表中列出的是验收范围。确认某个版本可用时，请检查该提交的对应任务和产物。
+[GitHub Actions 发布工作流](../.github/workflows/release.yml) 与手动候选验证共用[四平台构建任务](../.github/workflows/binary.yml)。分支和标签推送不触发工作流，拉取请求只跑源码测试。表中列出的是验收范围。确认某个版本可用时，请检查该提交的对应任务和产物。
 
 | 产物后缀 | 运行环境 | rc.1 验收范围 |
 | --- | --- | --- |
@@ -39,6 +39,10 @@ uv run --locked python tests/integration/mcp_stdio.py dist/catchall.exe --offlin
 - **源码回归**。在安装 Google Chrome 的 Mac 上，按[工作流](../.github/workflows/test.yml) 的 `test` 任务依次执行。页面、网络协议、CLI、控制权限和 MCP 套件共用端口，不要与正在使用的抓包台并行运行。
 
 只跑回归测试时，在 Actions 选择 **Source tests → Run workflow**。
+
+## 验证候选版本
+
+用户确认目标版本后，在 **Source tests** 手动选择验证分支，填写与源码一致的版本（含 `v`），勾选 **Verify all four binaries**。此入口只上传 Actions 产物，无需标签，也不会创建 Release。逐项核对提交、源码测试和四个平台的结果。未勾选时只运行源码测试。
 
 ## 发布版本
 
