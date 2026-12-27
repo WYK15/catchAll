@@ -14,7 +14,7 @@ def verify(root, binary):
     cli = shutil.copy2(binary, root)
     state = root / "本机 state"
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "VIRTUAL_ENV"))}
-    env["PATH"] = str(Path(env["SystemRoot"]) / "System32") if os.name == "nt" else str(root)
+    env["PATH"] = str(Path(os.environ["SYSTEMROOT"]) / "System32") if os.name == "nt" else str(root)
     env.pop("DISPLAY", None)
     env.pop("WAYLAND_DISPLAY", None)
     http = build_opener(ProxyHandler({}))
