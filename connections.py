@@ -217,19 +217,25 @@ def desk_filter(expr):
     return expr
 
 
+def replay_flow(master, original):
+    error = master.addons.get("clientplayback").check(original)
+    if error:
+        raise ValueError(error)
+    replay = original.copy()
+    replay._backup = None
+    replay.timestamp_created = time.time()
+    replay.request.timestamp_start = replay.request.timestamp_end = replay.timestamp_created
+    replay.response = replay.error = None
+    master.commands.call("replay.client", [replay])
+    return replay.id
+
+
 class DeskReplay(app.RequestHandler):
     def post(self, flow_id):
-        original = self.flow
-        error = self.master.addons.get("clientplayback").check(original)
-        if error:
-            raise app.APIError(400, error)
-        replay = original.copy()
-        replay._backup = None
-        replay.timestamp_created = time.time()
-        replay.request.timestamp_start = replay.request.timestamp_end = replay.timestamp_created
-        replay.response = replay.error = None
-        self.master.commands.call("replay.client", [replay])
-        self.write(replay.id)
+        try:
+            self.write(replay_flow(self.master, self.flow))
+        except ValueError as error:
+            raise app.APIError(400, str(error)) from error
 
 
 class DeskFlows(app.Flows):

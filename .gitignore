@@ -21,3 +21,6 @@ node_modules/
 *.conf
 关键词配置.html
 连接设备.html
+
+# Native CLI builds
+/dist/

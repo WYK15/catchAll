@@ -1,0 +1,4 @@
+interface:
+  display_name: "catchAll MITM analysis"
+  short_description: "Find failed or slow .mitm requests and compare captures"
+  default_prompt: "Use $catchall-mitm to summarize a capture and cite relevant flow IDs."

@@ -130,7 +130,7 @@ def check_find(page, history=False):
     expect(dialog).to_be_hidden()
 
 
-def check_sessions(capture, demo):
+def check_sessions(capture, demo, tmp):
     toggle = capture.locator("#desk-record")
     expect(toggle).to_contain_text("暂停抓取")
     before = capture.evaluate("async () => (await (await fetch('/flows')).json()).length")
@@ -269,8 +269,13 @@ def check_sessions(capture, demo):
     check_json_preview(capture, demo)
     quick_clear = capture.get_by_role("button", name="Clear", exact=True)
     assert quick_clear.evaluate("button => button.previousElementSibling.textContent.trim()") == "Capture"
+    marker = subprocess.check_output([ROOT / "catchall", "capture", "mark", "--state-dir", tmp])
+    mark = json.loads(marker)["data"]["mark"]
     with capture.expect_response("**/clear") as cleared:
         quick_clear.click()
+    stale = subprocess.run([ROOT / "catchall", "flows", "list", "--after", mark, "--state-dir", tmp],
+                           capture_output=True, timeout=10)
+    assert stale.returncode == 1 and json.loads(stale.stdout)["error"]["code"] == "MARK_EXPIRED"
     assert cleared.value.ok
     assert capture.evaluate("async () => (await fetch('/flows')).json()") == []
     expect(subset.locator("tbody tr")).to_have_count(2)
@@ -311,7 +316,7 @@ def check_tools(page):
         expect(page.locator(selector)).to_be_hidden()
 
 
-def check_breakpoints(browser, config):
+def check_breakpoints(browser, config, tmp):
     capture = browser.new_page()
     capture.goto(config.locator("#desk").get_attribute("href"))
     demo = browser.new_page()
@@ -324,6 +329,12 @@ def check_breakpoints(browser, config):
     expect(capture.locator("#bp-method")).to_have_value("GET")
     expect(capture.locator("#bp-path")).to_have_value("/")
     capture.keyboard.press("Escape")
+    def block_cli(*args):
+        result = subprocess.run([ROOT / "catchall", "block", *args, "--state-dir", tmp],
+                                capture_output=True, timeout=10)
+        return json.loads(result.stdout)
+
+    old_version = block_cli("list")["data"]["version"]
     open_tool(capture, "Block List")
     capture.locator("#block-add").click()
     capture.locator("#block-host").fill("alpha.test\n*.beta.test")
@@ -332,6 +343,16 @@ def check_breakpoints(browser, config):
     capture.locator("#block-panel .rule-switch").uncheck()
     expect(capture.locator("#block-panel [role=status]")).to_have_text("已暂停")
     capture.keyboard.press("Escape")
+    stale = block_cli("enable", "--version", old_version, "--confirm")
+    assert stale["error"]["code"] == "VERSION_CONFLICT"
+    current = block_cli("list")["data"]
+    assert not current["enabled"] and len(current["rules"]) == 2
+    changed = block_cli("add", "--host", "cli.test", "--version", current["version"], "--confirm")["data"]
+    open_tool(capture, "Block List")
+    expect(capture.locator("#block-list .rule-row")).to_have_count(3)
+    expect(capture.locator("#block-list .rule-row").last).to_contain_text("cli.test")
+    capture.keyboard.press("Escape")
+    assert block_cli("remove", "--index", "3", "--version", changed["version"], "--confirm")["ok"]
     search = capture.get_by_placeholder("Search", exact=True)
     search.fill("example")
     expect(first_get).not_to_be_visible()
@@ -527,7 +548,7 @@ def check_breakpoints(browser, config):
         expected = "message=before" if attempt == 1 else edited_body
         assert demo.evaluate("window.echo.body") == expected
         expect(resume).to_be_disabled()
-    check_sessions(capture, demo)
+    check_sessions(capture, demo, tmp)
     breakpoints.click()
     capture.locator("#bp-add").click()
     capture.locator("#bp-host").fill("disabled.test")
@@ -587,7 +608,7 @@ def run_session(tmp, attempt):
         entry = Path(tmp) / "关键词配置.html"
         server = subprocess.Popen(
             [ROOT / "run1-启动关键词服务.command", "--no-browser", "--state-dir", tmp,
-             "--endpoint", "127.0.0.1"], cwd=ROOT, start_new_session=True,
+             "--allow", "block", "--endpoint", "127.0.0.1"], cwd=ROOT, start_new_session=True,
         )
         try:
             deadline = time.monotonic() + 180
@@ -602,7 +623,7 @@ def run_session(tmp, attempt):
             config.goto(entry.as_uri())
             check_config(config)
             if attempt == 0:
-                check_breakpoints(browser, config)
+                check_breakpoints(browser, config, tmp)
             else:
                 check_restored(browser, config, cleared=attempt == 2)
             browser.close()

@@ -1,0 +1,50 @@
+# 构建、验收与发布
+
+单文件程序提供 CLI 和只读 MCP 服务，内含 Python 和查询依赖。离线分析无需另装 uv、Node.js 或抓包台。macOS 上还能连接已运行的抓包台。`start` 需要[源码版](../README.md#快速开始)。[Skill](cli.md#在-agent-中使用) 按目录单独安装。
+
+## 选择平台
+
+[GitHub Actions 工作流](../.github/workflows/test.yml) 在推送、拉取请求和手动运行时分别构建以下目标。表中列出的是验收范围。确认某个版本可用时，请检查该提交的对应任务和产物。
+
+| 产物后缀 | 运行环境 | 验收范围 |
+| --- | --- | --- |
+| `macos-arm64` | macOS 15，Apple Silicon | 离线、连接本机抓包台、MCP |
+| `linux-x64` | Ubuntu 24.04，x86-64 | 离线 CLI 和 MCP |
+| `linux-arm64` | Ubuntu 24.04，ARM64 | 离线 CLI 和 MCP |
+| `windows-x64.exe` | Windows Server 2025，x86-64 | 离线 CLI 和 MCP |
+
+Intel Mac 暂不在矩阵内。当前锁定的 `argon2-cffi-bindings` 和 `cryptography` 缺少 macOS x86-64 预编译包。Linux 验收仅覆盖表中系统，未验证旧版 glibc 或 Alpine。
+
+## 本地构建
+
+在目标系统安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)，从项目根目录执行。构建使用临时 Python 3.12 环境，按 `desk.py.lock` 校验运行依赖，用 PyInstaller 生成当前系统和架构的程序。重新构建会替换同名文件。
+
+```sh
+uv run --no-project --python 3.12 scripts/build_cli.py
+./dist/catchall --version
+uv run --no-project --script tests/mcp_stdio.py dist/catchall --offline-only
+```
+
+在 Windows PowerShell 中使用相同的构建命令，接着运行以下两条命令。
+
+```powershell
+./dist/catchall.exe --version
+uv run --no-project --script tests/mcp_stdio.py dist/catchall.exe --offline-only
+```
+
+## 验收
+
+- **离线**。测试把程序复制到仓库外含中文和空格的目录，生成两份合成抓包。检查 2 条 HTTP、1 条 TLS、1 条 503 错误，核对中文搜索、脱敏、分页、文件对比、损坏文件和越界访问。成功输出 `PASS: MCP stdio, 7 offline tools`。测试客户端需要 uv，被测程序独立运行。
+- **实时**。macOS 上先准备 Node.js 20+，确认端口空闲，再执行 `uv run --no-project --script tests/mcp_stdio.py dist/catchall`。测试用源码启动临时抓包台，通过回环请求验证 10 个工具及并发等待。此项不覆盖 iPhone 真机配对。
+- **源码回归**。在安装 Google Chrome 的 Mac 上，按[工作流](../.github/workflows/test.yml) 的 `test` 任务依次执行。页面、网络协议、CLI、控制权限和 MCP 套件共用端口，不要与正在使用的抓包台并行运行。
+
+只检查候选版本时，在 Actions 选择 **Test and build catchAll → Run workflow**。每个成功的平台任务都会上传独立的 `cli-*` 产物。下载后解压，在 macOS 或 Linux 上先用 `chmod +x` 恢复程序执行权限，执行 `--version` 并用上面的离线命令测试该文件。
+
+## 发布版本
+
+1. 修改 `catchall_core/__init__.py` 中的 `__version__`，更新变更说明。CLI 和 MCP 握手共用该版本。先从待发布提交运行工作流，确认源码回归和四个平台全部通过。
+2. 获得发布授权后，在同一提交推送与版本一致的标签，例如候选版 `v0.1.0-rc.1` 或正式版 `v0.1.0`。开发版、格式错误或版本不一致的 `v*` 标签无法通过检查。
+3. 标签推送会重新构建和验收。仅当所有任务通过且四个文件齐全时，`draft` 任务才会生成 `SHA256SUMS`，创建 [GitHub Release 草稿](https://cli.github.com/manual/gh_release_create)。候选版同时标记为预发布。普通推送、拉取请求和手动运行不会创建草稿。
+4. 发布前核对许可材料、平台范围和变更说明。工作流未配置开发者签名或公证。公开分发 macOS 版前完成 Developer ID 签名、公证并验证下载后能启动。替换产物后重新验收，并用最终文件重新生成校验清单。确认草稿中的文件及校验值后再手动发布。
+
+下载后在文件所在目录校验。macOS 用 `shasum -a 256 文件名`，Linux 用 `sha256sum 文件名`，PowerShell 用 `Get-FileHash 文件名 -Algorithm SHA256`。比对 `SHA256SUMS` 的同名行。升级时先退出 MCP 客户端，保留上一版程序，替换后核对版本和工具列表。回退时换回上一版。
