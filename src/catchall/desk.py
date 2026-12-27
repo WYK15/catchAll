@@ -1,7 +1,3 @@
-# /// script
-# requires-python = ">=3.12,<3.13"
-# dependencies = ["mitmproxy==12.3.1", "segno==1.6.6", "mcp==1.30.0"]
-# ///
 """macOS WireGuard capture desk, using mitmweb for flow inspection and editing."""
 import argparse
 import asyncio
@@ -25,10 +21,10 @@ from mitmproxy.tools.web import app
 from mitmproxy.tools.web.master import WebMaster
 from mitmproxy_rs import wireguard
 import segno
-from catchall_core import DEFAULT_STATE
-from breakpoints import build_breakpoints
-from connections import ConnectionLog
-from rule_store import load_rules, save_rules
+from catchall import DEFAULT_STATE
+from .breakpoints import build_breakpoints
+from .connections import ConnectionLog
+from .rule_store import load_rules, save_rules
 
 DEMO = "192.0.2.1"
 WEB_PORT = 18765
@@ -101,7 +97,7 @@ class CaptureDesk:
         return base64.b64encode(qr.getvalue()).decode()
 
     def write_pairing_page(self, web_url):
-        layout = Path(__file__).with_name("pair.html").read_text()
+        layout = (Path(__file__).parent / "web/templates/pair.html").read_text(encoding="utf-8")
         for key, value in {
             "QR": self.pairing_qr(), "DESK": html.escape(web_url, quote=True),
             "PREVIEW": f"http://127.0.0.1:{PREVIEW_PORT}/",
@@ -254,7 +250,7 @@ async def run(args):
             master.app.add_handlers(r".*", [(r"/cert-qr\.png", CertificateQR)])
             desk.connections = ConnectionLog(master)
             master.addons.add(desk.connections)
-        from catchall_core.control import Control
+        from catchall.control import Control
         master.addons.add(Control(state, master, desk, args.allow, args.traffic_host))
         master.addons.add(desk)
         opts.update(
@@ -272,9 +268,6 @@ async def run(args):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["cli"]:
-        from catchall_core.cli import main
-        sys.exit(main(sys.argv[2:], DEFAULT_STATE))
     parser = argparse.ArgumentParser(description="Mac 抓包台")
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--host", action="append", default=[], help="调试服务的域名或 IPv4，可重复指定")
@@ -282,7 +275,7 @@ if __name__ == "__main__":
     parser.add_argument("--endpoint", help="iPhone 可访问的 Mac 局域网 IPv4")
     parser.add_argument("--state-dir", type=Path, default=DEFAULT_STATE)
     parser.add_argument("--no-browser", action="store_true")
-    from catchall_core.commands import PERMISSIONS
+    from catchall.commands import PERMISSIONS
     parser.add_argument("--allow", choices=PERMISSIONS, action="append", default=[])
     parser.add_argument("--traffic-host", action="append", default=[])
     parser.add_argument("--keyword-control", action="store_true", help=argparse.SUPPRESS)

@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "catchall"
+description = "Local traffic capture, session analysis and read-only MCP tools"
+dynamic = ["version"]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "mitmproxy==12.3.1",
+    "segno==1.6.6",
+    "mcp==1.30.0",
+    "anyio",
+    "jsonschema",
+    "tornado",
+    "cryptography",
+    "mitmproxy-rs",
+]
+
+[project.scripts]
+catchall = "catchall.__main__:entrypoint"
+
+[tool.hatch.version]
+path = "src/catchall/__init__.py"
+
+[dependency-groups]
+test = ["playwright==1.66.0"]
+build = ["pyinstaller==6.22.3"]

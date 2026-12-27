@@ -17,7 +17,7 @@ Intel Mac 暂不在矩阵内。当前锁定的 `argon2-cffi-bindings` 和 `crypt
 
 ## 本地构建
 
-在目标系统安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)，从项目根目录执行。构建使用临时 Python 3.12 环境，按 `desk.py.lock` 校验运行依赖，用 PyInstaller 生成当前系统和架构的程序。重新构建会替换同名文件。
+在目标系统安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)，从项目根目录执行。构建使用临时 Python 3.12 环境，按 `uv.lock` 校验运行依赖，用 PyInstaller 生成当前系统和架构的程序。重新构建会替换同名文件。
 
 ```sh
 uv run --no-project --python 3.12 scripts/build_cli.py
@@ -42,7 +42,7 @@ uv run --no-project --script tests/mcp_stdio.py dist/catchall.exe --offline-only
 
 ## 发布版本
 
-1. 确认用户已授权构建具体版本。更新 `catchall_core/__init__.py` 中的 `__version__` 和下载说明，按功能分批提交。确认提交后，在同一提交推送匹配的版本标签。仅推送标签不会构建。
+1. 确认用户已授权构建具体版本。更新 `src/catchall/__init__.py` 中的 `__version__` 和下载说明，按功能分批提交。确认提交后，在同一提交推送匹配的版本标签。仅推送标签不会构建。
 2. 在 Actions 手动选择该提交所在的分支，填入完整标签（如 `v0.1.0-rc.1`），勾选 **Build all four targets and prepare the release draft**。也可以用以下命令直接指定标签，避免分支前移影响构建。
 
    ```sh

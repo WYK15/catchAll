@@ -4,12 +4,12 @@
 
 The skill directory contains instructions. Locate the catchAll checkout and its executable first. The launcher resolves the locked dependencies with uv. A read-only task can use the same CLI without creating an environment.
 
-1. Prefer the project's existing trusted interpreter. If no local virtual environment exists, `uv cache dir` identifies the active cache. Check its `environments-*/desk-*/pyvenv.cfg` entries for an existing desk environment. A matching directory name alone does not establish trust.
-2. Verify the interpreter and installed package versions against the script metadata in `desk.py`. With that interpreter as `py`, run `"$py" -B desk.py cli` followed by the original command and arguments. For a live status check, use both commands below when the first fails. Omit the state directory option for the default instance.
+1. Use a trusted environment with this checkout installed. Verify its Python and dependencies against `pyproject.toml` and `uv.lock`. For a read-only task, reuse the existing interpreter without syncing dependencies.
+2. With that interpreter as `py`, run `"$py" -B -m catchall` followed by the original arguments. If the live status check fails, run doctor. Omit the state directory option for the default instance.
 
 ```sh
-"$py" -B desk.py cli status --state-dir "$state"
-"$py" -B desk.py cli doctor --state-dir "$state"
+"$py" -B -m catchall status --state-dir "$state"
+"$py" -B -m catchall doctor --state-dir "$state"
 ```
 
 3. Base availability and permission claims on the returned JSON. Filesystem checks alone leave service status unverified. If no trusted matching environment is available, report the missing dependency or permission. Keep the original capture intact.

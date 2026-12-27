@@ -2,7 +2,7 @@
 import re
 from fnmatch import fnmatchcase
 
-from rule_store import load_rules, save_rules
+from .rule_store import load_rules, save_rules
 
 
 def normalize(item, ssl):

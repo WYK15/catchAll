@@ -25,7 +25,7 @@ const address = '127.0.0.1:18767';
 const origin = 'http://' + address;
 const prefix = '/' + randomBytes(24).toString('hex') + '/';
 const pageUrl = origin + prefix;
-const html = await readFile(path.join(directory, 'keywords.html'));
+const html = await readFile(path.join(directory, 'templates/keywords.html'));
 let engine;
 let queue = Promise.resolve();
 let replies;
@@ -90,7 +90,7 @@ try {
     if (args.endpoint) engineArgs.push('--endpoint', args.endpoint);
     for (const permission of args.allow ?? []) engineArgs.push('--allow=' + permission);
     for (const host of args['traffic-host'] ?? []) engineArgs.push('--traffic-host=' + host);
-    engine = spawn(path.join(directory, 'scripts/run-engine.sh'), engineArgs,
+    engine = spawn(path.join(directory, '../../../scripts/run-engine.sh'), engineArgs,
         {stdio: ['pipe', 'pipe', 'inherit']});
     engine.stdin.on('error', () => {}); // EOF on stdout reports engine exit to pending requests.
     const exited = once(engine, 'exit');

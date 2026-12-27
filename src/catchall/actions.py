@@ -129,7 +129,7 @@ def traffic(control, a, body):
     if host not in control.traffic_hosts or a.host.lower() != host or f.request.pretty_host.lower() != host:
         raise Problem("PERMISSION_DENIED", "目标主机与启动授权或当前请求不一致。")
     if a.op == "replay":
-        from connections import replay_flow
+        from .connections import replay_flow
         if f.intercepted or not (f.response or f.error) or (control.log and not control.log.recording()):
             raise Problem("FLOW_STATE", "请在录制开启时选择已结束的请求。")
         try:

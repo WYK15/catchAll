@@ -16,7 +16,7 @@ from mitmproxy.proxy.layer import NextLayer
 from mitmproxy.tools.web import app
 from mitmproxy.utils import strutils
 from tornado.template import Template
-from locations import Locations
+from .locations import Locations
 
 
 class RequestJSONView(JSONContentview):
@@ -96,7 +96,7 @@ class DeskIndex(app.IndexHandler):
 class TabScript(app.RequestHandler):
     def get(self, filename):
         self.set_header("Content-Type", "text/javascript; charset=utf-8")
-        self.write(Path(__file__).with_name(filename).read_bytes())
+        self.write((Path(__file__).parent / "web/static/js" / filename).read_bytes())
 
 
 class BreakpointConfig(app.RequestHandler):
@@ -207,7 +207,7 @@ class DeskDump(app.DumpFlows):
             self.finish("无法读取抓包文件。请选择完整的 .mitm 文件。实时记录未受影响。")
             return
         filename = self.request.files["file"][0].filename if "file" in self.request.files else "flows"
-        template = Template(Path(__file__).with_name("history.html").read_bytes())
+        template = Template((Path(__file__).parent / "web/templates/history.html").read_bytes())
         self.write(await asyncio.to_thread(template.generate, filename=filename, records=records))
 
 

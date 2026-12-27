@@ -40,4 +40,4 @@ command -v uv >/dev/null || fail "请先安装 uv，例如运行 brew install uv
 if ! command -v node >/dev/null || ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 20 ? 0 : 1)'; then
   fail "完整抓包台需要 Node.js 20 或更高版本。仅使用独立模式可指定 --standalone。" "${1:-}"
 fi
-exec node "$root/server.mjs" "$@"
+exec node "$root/src/catchall/web/server.mjs" "$@"

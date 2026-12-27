@@ -24,8 +24,8 @@ from mitmproxy.tools.web.master import WebMaster
 from mitmproxy_rs import udp
 from playwright.async_api import async_playwright, expect
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from connections import ConnectionLog, ConnectionRecord, history_records
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from catchall.connections import ConnectionLog, ConnectionRecord, history_records
 
 LOCAL = "127.0.0.1"
 
