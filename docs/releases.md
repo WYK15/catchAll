@@ -44,7 +44,7 @@ uv run --locked python tests/integration/mcp_stdio.py dist/catchall.exe --offlin
 
 ## 验证候选版本
 
-用户确认目标版本后，在 **Source tests** 手动选择验证分支，填写与源码一致的版本（含 `v`），勾选 **Verify all four binaries**。此入口只上传 Actions 产物，无需标签，也不会创建 Release。逐项核对提交、源码测试和四个平台的结果。未勾选时只运行源码测试。
+用户确认目标版本后，在 [Candidate verification](../.github/workflows/candidate.yml) 手动选择验证分支，填写与源码一致的版本（含 `v`），勾选 **Verify all four binaries**。此入口只上传 Actions 产物，无需标签，也不会创建 Release。逐项核对提交、源码测试和四个平台的结果。未勾选时跳过验证。候选验证和发布各自只调用一次四平台构建，复用的源码测试不包含构建任务。
 
 ## 发布版本
 

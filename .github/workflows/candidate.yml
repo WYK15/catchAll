@@ -1,0 +1,24 @@
+name: Candidate verification
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Exact candidate version including v'
+        type: string
+        required: true
+      confirm_build:
+        description: 'Verify all four binaries without creating a tag or release'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  test:
+    if: inputs.confirm_build
+    uses: ./.github/workflows/test.yml
+
+  candidate:
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_build
+    uses: ./.github/workflows/binary.yml
+    with:
+      release_tag: ${{ inputs.release_tag }}

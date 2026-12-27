@@ -2,15 +2,6 @@ name: Source tests
 on:
   pull_request:
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: 'Exact candidate version including v (leave empty for source tests)'
-        type: string
-        required: false
-      confirm_build:
-        description: 'Verify all four binaries without creating a tag or release'
-        type: boolean
-        default: false
   workflow_call:
 permissions:
   contents: read
@@ -35,9 +26,3 @@ jobs:
       - run: uv run --locked python tests/e2e/cli.py
       - run: uv run --locked python tests/integration/control.py
       - run: uv run --locked python tests/integration/mcp_stdio.py
-
-  candidate:
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_build
-    uses: ./.github/workflows/binary.yml
-    with:
-      release_tag: ${{ inputs.release_tag }}
