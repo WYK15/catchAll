@@ -53,7 +53,7 @@
 
 ## 实时分析
 
-使用 `run1` 启动后，在另一个终端执行 `./catchall status`。如果指定过 `--state-dir`，每条实时命令都要使用同一目录。命令通过本机 Unix socket 连接，不新增网络端口。`run2` 独立模式没有完整抓包台的 TLS/QUIC 连接摘要，可查看 `data.connection_summaries`。
+使用 `./启动抓包台.command` 启动后，在另一个终端执行 `./catchall status`。如果指定过 `--state-dir`，每条实时命令都要使用同一目录。命令通过本机 Unix socket 连接，不新增网络端口。`--standalone` 独立模式没有完整抓包台的 TLS/QUIC 连接摘要，可查看 `data.connection_summaries`。
 
 **操作已经发生**时，按时间查找。以下示例只列出最近五分钟的 HTTP 请求。
 

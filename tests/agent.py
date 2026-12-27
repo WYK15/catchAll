@@ -83,8 +83,8 @@ def offline():
 
 def live():
     call("status", error="SERVICE_NOT_RUNNING")
-    with subprocess.Popen([ROOT / "run1-启动关键词服务.command", "--no-browser", "--state-dir", tmp,
-                           "--endpoint", "127.0.0.1"], cwd=ROOT) as service:
+    with subprocess.Popen([ROOT / "启动抓包台.command", "--no-browser", "--state-dir", ".",
+                           "--endpoint", "127.0.0.1"], cwd=tmp) as service:
         try:
             deadline = time.monotonic() + 60
             while not (Path(tmp) / "关键词配置.html").exists():
@@ -113,8 +113,8 @@ def live():
 
 
 def standalone():
-    with subprocess.Popen([ROOT / "run2-启动抓包台.command", "--no-browser", "--state-dir", tmp,
-                           "--endpoint", "127.0.0.1"], cwd=ROOT) as service:
+    with subprocess.Popen([ROOT / "启动抓包台.command", "--standalone", "--no-browser", "--state-dir", ".",
+                           "--endpoint", "127.0.0.1"], cwd=tmp) as service:
         try:
             deadline = time.monotonic() + 60
             while not (Path(tmp) / "连接设备.html").exists():

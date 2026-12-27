@@ -11,8 +11,10 @@ Mac 安装 [Node.js 20+](https://nodejs.org/) 和 [uv](https://docs.astral.sh/uv
 ```sh
 git clone https://github.com/WYK15/catchAll.git
 cd catchAll
-./run1-启动关键词服务.command
+./启动抓包台.command
 ```
+
+以后可直接双击 `启动抓包台.command`。如只想转发指定地址，参见[独立模式](docs/desk.md#其他启动方式)。
 
 1. 保持终端开启。在 iPhone 的 WireGuard 中扫描 Mac 配对页的二维码，保存并开启隧道。二维码含私钥，请勿分享。
 2. 在 Mac 配对页点「打开抓包窗口」。用 iPhone Safari 访问 `http://192.0.2.1/`，发送默认消息。

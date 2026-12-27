@@ -90,7 +90,7 @@ try {
     if (args.endpoint) engineArgs.push('--endpoint', args.endpoint);
     for (const permission of args.allow ?? []) engineArgs.push('--allow=' + permission);
     for (const host of args['traffic-host'] ?? []) engineArgs.push('--traffic-host=' + host);
-    engine = spawn(path.join(directory, 'run2-启动抓包台.command'), engineArgs,
+    engine = spawn(path.join(directory, 'scripts/run-engine.sh'), engineArgs,
         {stdio: ['pipe', 'pipe', 'inherit']});
     engine.stdin.on('error', () => {}); // EOF on stdout reports engine exit to pending requests.
     const exited = once(engine, 'exit');
@@ -107,14 +107,14 @@ try {
     await rename(entryFile + '.tmp', entryFile);
     wroteEntry = true;
     if (args.cli) console.log(JSON.stringify({ok:true, data:{running:true, permissions:args.allow ?? []}}));
-    else console.log('iPhone 配对页已就绪。按 Control-C 停止。\n' + entryFile);
+    else console.log('完整抓包台已启动。请用 iPhone 的 WireGuard 扫码配对。按 Control-C 停止。\n' + entryFile);
     if (!args['no-browser']) spawn('/usr/bin/open', [entryFile], {stdio: 'ignore'});
     const [code, signal] = await exited;
     if (code) throw Error('抓包引擎退出，状态码 ' + code);
     if (signal) throw Error('抓包引擎已终止：' + signal);
 } catch (err) {
     if (args.cli) console.log(JSON.stringify({ok:false, error:{code:'START_FAILED', message:'抓包台启动或运行失败，请检查端口和配置。'}}));
-    else console.error(err.code === 'EADDRINUSE' ? '本机 18767 端口已被使用。' : err.message);
+    else console.error(err.code === 'EADDRINUSE' ? '本机 18767 端口已被使用。若抓包台已启动，请使用已有配对页或先停止原实例。' : err.message);
     process.exitCode = 1;
 } finally {
     engine?.stdin.end();

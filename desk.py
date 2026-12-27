@@ -81,7 +81,8 @@ class CaptureDesk:
 
     def running(self):
         self.write_pairing_page(ctx.master.web_url)
-        print(f"抓包台已启动。配对页：{self.page}\n按 Control-C 停止。", flush=True)
+        scope = "全部 IPv4" if not self.hosts else "仅演示地址" if self.hosts == [DEMO] else "演示地址和指定目标"
+        print(f"独立抓包台已启动（{scope}）。配对页：{self.page}\n按 Control-C 停止。", flush=True)
         if self.open_browser:
             webbrowser.open(self.page.as_uri())
 

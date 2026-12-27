@@ -164,7 +164,7 @@ def run(argv, default_state, *, launcher=False):
             raise Problem("UNSUPPORTED_CAPABILITY", "启动抓包台需要 macOS 源码版。")
         if bool(a.traffic_host) != ("traffic" in a.allow):
             raise Problem("INVALID_ARGUMENT", "traffic 权限必须同时指定 --traffic-host。")
-        launcher = Path(__file__).resolve().parents[1] / "run1-启动关键词服务.command"
+        launcher = Path(__file__).resolve().parents[1] / "启动抓包台.command"
         command = [str(launcher), "--cli", "--state-dir", str(state)]
         if not a.browser:
             command.append("--no-browser")

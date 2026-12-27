@@ -607,7 +607,7 @@ def run_session(tmp, attempt):
     with sync_playwright() as playwright:
         entry = Path(tmp) / "关键词配置.html"
         server = subprocess.Popen(
-            [ROOT / "run1-启动关键词服务.command", "--no-browser", "--state-dir", tmp,
+            [ROOT / "启动抓包台.command", "--no-browser", "--state-dir", tmp,
              "--allow", "block", "--endpoint", "127.0.0.1"], cwd=ROOT, start_new_session=True,
         )
         try:
