@@ -6,18 +6,18 @@
 
 ## 下载安装
 
-在 [v0.1.0-rc.2 预览版](https://github.com/WYK15/catchAll/releases/tag/v0.1.0-rc.2) 下载对应系统的单文件程序和 [SHA256SUMS](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.2/SHA256SUMS)。程序内含抓包台、CLI 和只读 MCP 服务，无需安装 Python、uv 或 Node.js。
+在 [v0.1.0-rc.3 预览版](https://github.com/WYK15/catchAll/releases/tag/v0.1.0-rc.3) 下载对应系统的单文件程序和 [SHA256SUMS](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.3/SHA256SUMS)。程序内含抓包台、CLI 和只读 MCP 服务，无需安装 Python、uv 或 Node.js。
 
 | 系统 | 下载文件 |
 | --- | --- |
-| macOS · Apple Silicon | [catchall-0.1.0-rc.2-macos-arm64](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.2/catchall-0.1.0-rc.2-macos-arm64) |
-| Linux · x86-64 | [catchall-0.1.0-rc.2-linux-x64](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.2/catchall-0.1.0-rc.2-linux-x64) |
-| Linux · ARM64 | [catchall-0.1.0-rc.2-linux-arm64](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.2/catchall-0.1.0-rc.2-linux-arm64) |
-| Windows · x64 | [catchall-0.1.0-rc.2-windows-x64.exe](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.2/catchall-0.1.0-rc.2-windows-x64.exe) |
+| macOS · Apple Silicon | [catchall-0.1.0-rc.3-macos-arm64](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.3/catchall-0.1.0-rc.3-macos-arm64) |
+| Linux · x86-64 | [catchall-0.1.0-rc.3-linux-x64](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.3/catchall-0.1.0-rc.3-linux-x64) |
+| Linux · ARM64 | [catchall-0.1.0-rc.3-linux-arm64](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.3/catchall-0.1.0-rc.3-linux-arm64) |
+| Windows · x64 | [catchall-0.1.0-rc.3-windows-x64.exe](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.3/catchall-0.1.0-rc.3-windows-x64.exe) |
 
-在下载目录[核对 SHA-256](docs/releases.md#校验与升级)，将程序放进空目录，重命名为 `catchall`（Windows 用 `catchall.exe`）。macOS 和 Linux 执行 `chmod +x ./catchall`，再运行 `./catchall --version`。Windows 在 PowerShell 中运行 `./catchall.exe --version`。显示 `catchall 0.1.0-rc.2` 即可使用。
+在下载目录[核对 SHA-256](docs/releases.md#校验与升级)，将程序放进空目录，重命名为 `catchall`（Windows 用 `catchall.exe`）。macOS 和 Linux 执行 `chmod +x ./catchall`，再运行 `./catchall --version`。Windows 在 PowerShell 中运行 `./catchall.exe --version`。显示 `catchall 0.1.0-rc.3` 即可使用。
 
-预览版未做 macOS Developer ID 签名和公证，也未做 Windows 代码签名。系统可能阻止运行，可改用[源码入口](docs/development.md)。从 rc.1 升级时先关闭旧实例和 MCP 客户端，保留原状态目录。
+预览版未做 macOS Developer ID 签名和公证，也未做 Windows 代码签名。系统可能阻止运行，可改用[源码入口](docs/development.md)。从旧版升级时先关闭旧实例和 MCP 客户端，保留原状态目录。
 
 ## 快速开始
 

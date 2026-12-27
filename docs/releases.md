@@ -1,6 +1,6 @@
 # 构建、验收与发布
 
-v0.1.0-rc.2 的单文件程序内含 Python、抓包引擎、网页资源、CLI 和只读 MCP 服务。运行时无需另装 uv 或 Node.js。[Skill](cli.md#在-agent-中使用) 按目录单独安装。
+v0.1.0-rc.3 的单文件程序内含 Python、抓包引擎、网页资源、CLI 和只读 MCP 服务。运行时无需另装 uv 或 Node.js。[Skill](cli.md#在-agent-中使用) 按目录单独安装。
 
 ## 选择平台
 
@@ -13,7 +13,7 @@ v0.1.0-rc.2 的单文件程序内含 Python、抓包引擎、网页资源、CLI 
 | `linux-arm64` | Ubuntu 24.04，ARM64 | Unix socket |
 | `windows-x64.exe` | Windows Server 2025，x86-64 | 命名管道 |
 
-[rc.2 候选验证](https://github.com/WYK15/catchAll/actions/runs/52094672846)覆盖四个平台的单文件启动、完整和独立模式、回环请求、录制、导出回读、停服及 MCP 查询。未覆盖 iPhone 真机配对或 Windows 跨账户隔离。网页和 TLS、HTTP/3 的源码回归在 macOS 上运行。
+[rc.3 候选验证](https://github.com/WYK15/catchAll/actions/runs/52099946269)覆盖四个平台的单文件启动、完整和独立模式、回环请求、录制、导出回读、停服及 MCP 查询。未覆盖 iPhone 真机配对或 Windows 跨账户隔离。网页和 TLS、HTTP/3 的源码回归在 macOS 上运行。
 
 Intel Mac 暂不在矩阵内。当前锁定的 `argon2-cffi-bindings` 和 `cryptography` 缺少 macOS x86-64 预编译包。Linux 验收仅覆盖表中系统，未验证旧版 glibc 或 Alpine。
 
