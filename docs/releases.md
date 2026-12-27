@@ -4,7 +4,7 @@
 
 ## 选择平台
 
-[GitHub Actions 工作流](../.github/workflows/test.yml) 在推送、拉取请求和手动运行时分别构建以下目标。表中列出的是验收范围。确认某个版本可用时，请检查该提交的对应任务和产物。
+[GitHub Actions 工作流](../.github/workflows/test.yml) 仅在手动确认发布构建后生成以下程序。分支和标签推送不触发工作流，拉取请求只跑源码测试。表中列出的是验收范围。确认某个版本可用时，请检查该提交的对应任务和产物。
 
 | 产物后缀 | 运行环境 | 验收范围 |
 | --- | --- | --- |
@@ -38,13 +38,18 @@ uv run --no-project --script tests/mcp_stdio.py dist/catchall.exe --offline-only
 - **实时**。macOS 上先准备 Node.js 20+，确认端口空闲，再执行 `uv run --no-project --script tests/mcp_stdio.py dist/catchall`。测试用源码启动临时抓包台，通过回环请求验证 10 个工具及并发等待。此项不覆盖 iPhone 真机配对。
 - **源码回归**。在安装 Google Chrome 的 Mac 上，按[工作流](../.github/workflows/test.yml) 的 `test` 任务依次执行。页面、网络协议、CLI、控制权限和 MCP 套件共用端口，不要与正在使用的抓包台并行运行。
 
-只检查候选版本时，在 Actions 选择 **Test and build catchAll → Run workflow**。每个成功的平台任务都会上传独立的 `cli-*` 产物。下载后解压，在 macOS 或 Linux 上先用 `chmod +x` 恢复程序执行权限，执行 `--version` 并用上面的离线命令测试该文件。
+只跑回归测试时，在 Actions 选择 **Test and build catchAll → Run workflow**，保留默认选项，版本标签留空。
 
 ## 发布版本
 
-1. 修改 `catchall_core/__init__.py` 中的 `__version__`，更新变更说明。CLI 和 MCP 握手共用该版本。先从待发布提交运行工作流，确认源码回归和四个平台全部通过。
-2. 获得发布授权后，在同一提交推送与版本一致的标签，例如候选版 `v0.1.0-rc.1` 或正式版 `v0.1.0`。开发版、格式错误或版本不一致的 `v*` 标签无法通过检查。
-3. 标签推送会重新构建和验收。仅当所有任务通过且四个文件齐全时，`draft` 任务才会生成 `SHA256SUMS`，创建 [GitHub Release 草稿](https://cli.github.com/manual/gh_release_create)。候选版同时标记为预发布。普通推送、拉取请求和手动运行不会创建草稿。
+1. 确认用户已授权构建具体版本。更新 `catchall_core/__init__.py` 中的 `__version__` 和下载说明，按功能分批提交。确认提交后，在同一提交推送匹配的版本标签。仅推送标签不会构建。
+2. 在 Actions 手动选择该提交所在的分支，填入完整标签（如 `v0.1.0-rc.1`），勾选 **Build all four targets and prepare the release draft**。也可以用以下命令直接指定标签，避免分支前移影响构建。
+
+   ```sh
+   gh workflow run test.yml --ref v0.1.0-rc.1 -f release_tag=v0.1.0-rc.1 -f confirm_build=true
+   ```
+
+3. 工作流先校验标签、提交和版本号。每个平台验收成功后上传独立的 `cli-*` 产物。仅当源码测试和四个目标都通过时才生成 `SHA256SUMS` 和 [Release 草稿](https://cli.github.com/manual/gh_release_create)。候选版自动标记为预发布。
 4. 发布前核对许可材料、平台范围和变更说明。工作流未配置开发者签名或公证。未签名的预览版需在下载页说明系统限制，并提供源码入口。正式发布 macOS 版前完成 Developer ID 签名、公证并验证下载后能启动。替换产物后重新验收，并用最终文件重新生成校验清单。确认草稿中的文件及校验值后再手动发布。
 
 ## 校验与升级

@@ -22,6 +22,11 @@ Use the commands in [.github/workflows/test.yml](.github/workflows/test.yml). Ru
 - Permissions, live mutations or exports — `tests/control.py`.
 - MCP schemas, permissions or CLI parity — `tests/mcp_stdio.py`. Keep stdout reserved for stdio protocol messages.
 
-For packaging or release changes, follow [the native build and offline checks](docs/releases.md). Verify the executable on each target before claiming support.
-
 Run desk suites sequentially. Temporary state directories isolate files but share listening ports. Leave existing user instances running. Use synthetic captures, loopback traffic and temporary state for tests. Report loopback and physical-device results separately.
+
+## Commits and releases
+
+- Split commits by feature. Keep each change with its tests and documentation.
+- Run source tests for routine changes. Keep binary builds off push, tag and pull request triggers.
+- Start a release build only after the user explicitly confirms the target version. Follow [the manual release workflow](docs/releases.md#发布版本), verify the tag and commit, and check each target before claiming support.
+- Keep the release in draft unless the user authorizes publication of that version.
