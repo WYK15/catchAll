@@ -83,7 +83,7 @@ def offline():
 
 def live():
     call("status", error="SERVICE_NOT_RUNNING")
-    with subprocess.Popen([ROOT / "启动抓包台.command", "--no-browser", "--state-dir", ".",
+    with subprocess.Popen([ROOT / "start.command", "--no-browser", "--state-dir", ".",
                            "--endpoint", "127.0.0.1"], cwd=tmp) as service:
         try:
             deadline = time.monotonic() + 60
@@ -113,7 +113,7 @@ def live():
 
 
 def standalone():
-    with subprocess.Popen([ROOT / "启动抓包台.command", "--standalone", "--no-browser", "--state-dir", ".",
+    with subprocess.Popen([ROOT / "start.command", "--standalone", "--no-browser", "--state-dir", ".",
                            "--endpoint", "127.0.0.1"], cwd=tmp) as service:
         try:
             deadline = time.monotonic() + 60

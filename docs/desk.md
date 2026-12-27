@@ -103,13 +103,13 @@ Request 正文选择 `View → Auto` 时，即使缺少 Content-Type 或标为�
 
 ## 其他启动方式
 
-双击 `启动抓包台.command` 默认进入完整模式，转发全部 IPv4，按 SSL 规则解密。运行 `./启动抓包台.command --help` 查看选项。切换模式前先退出正在运行的实例，路由范围改变后需要重新扫码更新隧道配置。下面的独立抓包台启动方式会打开配对页，并提供「在 Mac 上试发请求」入口，可以先在 Mac 上验证断点。
+双击 `start.command` 默认进入完整模式，转发全部 IPv4，按 SSL 规则解密。运行 `./start.command --help` 查看选项。切换模式前先退出正在运行的实例，路由范围改变后需要重新扫码更新隧道配置。下面的独立抓包台启动方式会打开配对页，并提供「在 Mac 上试发请求」入口，可以先在 Mac 上验证断点。
 
 | 命令 | 隧道路由 |
 | --- | --- |
-| `./启动抓包台.command --standalone` | 仅演示地址 `192.0.2.1`。 |
-| `./启动抓包台.command --standalone --host api.dev.example.com` | 演示地址和启动时解析出的目标 IPv4。多个域名可重复传入 `--host`。 |
-| `./启动抓包台.command --standalone --all` | 全部 IPv4，并对经过隧道的新 HTTPS 连接尝试解密。 |
+| `./start.command --standalone` | 仅演示地址 `192.0.2.1`。 |
+| `./start.command --standalone --host api.dev.example.com` | 演示地址和启动时解析出的目标 IPv4。多个域名可重复传入 `--host`。 |
+| `./start.command --standalone --all` | 全部 IPv4，并对经过隧道的新 HTTPS 连接尝试解密。 |
 
 两种启动命令都可用 `--endpoint` 指定手机能够访问的 Mac IPv4 地址，用 `--state-dir` 指定独立的配对和证书目录。分流模式下，手机若解析到其他 IP，连接会沿用原网络。
 

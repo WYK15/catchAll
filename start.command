@@ -6,7 +6,7 @@ export PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin"
 case ${1:-} in
   --help|-h)
     cat <<'HELP'
-用法：./启动抓包台.command [--standalone] [选项]
+用法：./start.command [--standalone] [选项]
   默认             完整抓包台，转发全部 IPv4，按 SSL 规则解密 HTTPS
   --standalone     独立模式，仅转发演示地址，无需 Node.js
     --host 域名    额外转发指定目标，可多次指定
@@ -24,7 +24,7 @@ esac
 for arg in "$@"; do
   case $arg in
     --host|--host=*|--all|--standalone)
-      print -u2 "独立模式请把 --standalone 放在第一个参数，例如 ./启动抓包台.command --standalone --host demo.test"
+      print -u2 "独立模式请把 --standalone 放在第一个参数，例如 ./start.command --standalone --host demo.test"
       exit 2 ;;
   esac
 done
