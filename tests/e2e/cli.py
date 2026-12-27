@@ -1,7 +1,3 @@
-# /// script
-# requires-python = ">=3.12,<3.13"
-# dependencies = ["mitmproxy==12.3.1"]
-# ///
 """Black-box test of the shipped CLI using synthetic flows and an isolated loopback desk."""
 import gzip
 import json
@@ -15,7 +11,7 @@ from urllib.request import urlopen
 from mitmproxy import io
 from mitmproxy.test import tflow
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def call(*args, error=None):

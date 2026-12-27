@@ -1,5 +1,7 @@
 # Developing catchAll
 
+For module boundaries and shared data paths, see [architecture](docs/architecture.md). For environment setup or local test commands, see [development](docs/development.md).
+
 ## Preserve the two launch modes
 
 - Keep the full desk and standalone launcher working independently. The full desk adds connection summaries, persistent rules and recording controls. Check capability differences before sharing behavior across modes.
@@ -16,11 +18,12 @@
 
 Use the commands in [.github/workflows/test.yml](.github/workflows/test.yml). Run the suites that exercise the affected paths.
 
-- Web controls, launcher behavior or persistence — `tests/smoke.py` with Chrome.
-- Transport, TLS, QUIC or connection policy — `tests/traffic.py`.
-- CLI queries, file reading or analysis — `tests/agent.py`.
-- Permissions, live mutations or exports — `tests/control.py`.
-- MCP schemas, permissions or CLI parity — `tests/mcp_stdio.py`. Keep stdout reserved for stdio protocol messages.
+- Rules, redaction, command boundaries or bundled resources — `tests/unit/`.
+- Web controls, launcher behavior or persistence — `tests/e2e/web.py` with Chrome.
+- Transport, TLS, QUIC or connection policy — `tests/integration/traffic.py`.
+- CLI queries, file reading or analysis — `tests/e2e/cli.py`.
+- Permissions, live mutations or exports — `tests/integration/control.py`.
+- MCP schemas, permissions or CLI parity — `tests/integration/mcp_stdio.py`. Keep stdout reserved for stdio protocol messages.
 
 Run desk suites sequentially. Temporary state directories isolate files but share listening ports. Leave existing user instances running. Use synthetic captures, loopback traffic and temporary state for tests. Report loopback and physical-device results separately.
 

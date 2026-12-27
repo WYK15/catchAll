@@ -23,6 +23,8 @@ def main():
         run("uv", "pip", "install", "--python", python, "--require-hashes", "-r", requirements)
         run(python, "-m", "PyInstaller", "--onefile", "--name", "catchall", "--paths", ROOT / "src",
             "--specpath", tmp, "--workpath", tmp / "work", "--distpath", ROOT / "dist",
+            "--add-data", "src/catchall/web/templates:catchall/web/templates",
+            "--add-data", "src/catchall/web/static:catchall/web/static",
             "--collect-data", "mitmproxy", "--collect-data", "publicsuffix2",
             "--copy-metadata", "mitmproxy", "--copy-metadata", "mcp", "src/catchall/__main__.py",
             env=dict(os.environ, PYINSTALLER_CONFIG_DIR=str(tmp / "cache")))

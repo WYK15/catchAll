@@ -1,7 +1,3 @@
-# /// script
-# requires-python = ">=3.12,<3.13"
-# dependencies = ["playwright==1.66.0"]
-# ///
 """Exercise the shipped launchers and real web UI using only the built-in demo."""
 import json
 import os
@@ -14,7 +10,7 @@ import time
 
 from playwright.sync_api import expect, sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def check_config(page):

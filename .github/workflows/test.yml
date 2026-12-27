@@ -1,16 +1,8 @@
-name: Test and build catchAll
+name: Source tests
 on:
   pull_request:
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: 'Existing release tag at this commit (leave empty for tests only)'
-        type: string
-        required: false
-      confirm_build:
-        description: 'Build all four targets and prepare the release draft'
-        type: boolean
-        default: false
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -28,111 +20,9 @@ jobs:
       - run: uv lock --check
       - run: |
           for file in src/catchall/web/static/{js,workers}/*.js; do node --check "$file"; done
-      - run: uv run --no-project --script tests/smoke.py
-      - run: uv run --no-project --script tests/traffic.py
-      - run: uv run --no-project --script tests/agent.py
-      - run: python3 tests/control.py
-      - run: uv run --no-project --script tests/mcp_stdio.py
-
-  verify-release:
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_build
-    runs-on: ubuntu-24.04
-    env:
-      RELEASE_TAG: ${{ inputs.release_tag }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Match tag, selected commit and CLI version
-        run: |
-          set -euo pipefail
-          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
-            echo "::error::Enter the exact stable or RC tag to confirm the release build."
-            exit 1
-          fi
-          test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
-          test "v$(python3 -c 'from src.catchall import __version__; print(__version__)')" = "$RELEASE_TAG"
-
-  binary:
-    needs: verify-release
-    name: Offline CLI / ${{ matrix.target }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { runner: macos-15, target: macos-arm64 }
-          - { runner: ubuntu-24.04, target: linux-x64 }
-          - { runner: ubuntu-24.04-arm, target: linux-arm64 }
-          - { runner: windows-2025, target: windows-x64.exe }
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
-    defaults:
-      run:
-        shell: bash
-    env:
-      TARGET: ${{ matrix.target }}
-      RELEASE_TAG: ${{ inputs.release_tag }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: '0.13.5'
-      - name: Build native executable
-        run: uv run --no-project --python 3.12 scripts/build_cli.py
-      - name: Test the standalone CLI and MCP server
-        run: |
-          binary=dist/catchall
-          if [[ "$RUNNER_OS" == Windows ]]; then binary+=.exe; fi
-          case "$TARGET:$RUNNER_ARCH" in
-            *-arm64:ARM64|*-x64:X64|*-x64.exe:X64) ;;
-            *) echo "Unexpected runner architecture $RUNNER_ARCH"; exit 1 ;;
-          esac
-          version=$("$binary" --version | tr -d '\r')
-          version=${version#catchall }
-          test "v$version" = "$RELEASE_TAG"
-          asset="dist/catchall-$version-$TARGET"
-          mv "$binary" "$asset"
-          uv run --no-project --script tests/mcp_stdio.py "$asset" --offline-only
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            uv run --no-project --script tests/mcp_stdio.py "$asset"
-          fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: cli-${{ matrix.target }}
-          path: dist/catchall-*-${{ matrix.target }}
-          if-no-files-found: error
-
-  draft:
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_build
-    needs: [test, binary]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          pattern: cli-*
-          merge-multiple: true
-          path: release
-      - name: Verify assets and create a draft only
-        working-directory: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: |
-          set -euo pipefail
-          tag="$RELEASE_TAG"
-          assets=()
-          for target in macos-arm64 linux-x64 linux-arm64 windows-x64.exe; do
-            file="catchall-${tag#v}-$target"
-            test -s "$file"
-            assets+=("$file")
-          done
-          sha256sum "${assets[@]}" > SHA256SUMS
-          flags=(--draft)
-          if [[ "$tag" == *-rc.* ]]; then flags+=(--prerelease); fi
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "catchAll $tag" --generate-notes "${flags[@]}" "${assets[@]}" SHA256SUMS
+      - run: uv run --locked python -m unittest discover -s tests/unit
+      - run: uv run --locked --group test python tests/e2e/web.py
+      - run: uv run --locked --group test python tests/integration/traffic.py
+      - run: uv run --locked python tests/e2e/cli.py
+      - run: uv run --locked python tests/integration/control.py
+      - run: uv run --locked python tests/integration/mcp_stdio.py

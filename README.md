@@ -56,6 +56,7 @@ cd catchAll
 | 查询实时流量、对比文件、授权录制或修改规则 | [CLI](docs/cli.md) |
 | 让 Agent 根据自然语言任务调用 CLI | [安装 catchall-mitm Skill](docs/cli.md#在-agent-中使用) |
 | 给客户端开放只读查询，限制可读取的文件 | [配置 MCP](docs/mcp.md) |
+| 了解源码结构、搭建开发环境或运行回归测试 | [架构](docs/architecture.md) · [开发与测试](docs/development.md) |
 | 构建单文件程序、验收平台兼容性或发布版本 | [构建与发布](docs/releases.md) |
 
 仅分析获准访问的流量。抓包文件和查询结果可能包含敏感信息，分享前请复核。

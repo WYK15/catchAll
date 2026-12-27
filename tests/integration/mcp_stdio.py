@@ -1,7 +1,3 @@
-# /// script
-# requires-python = ">=3.12,<3.13"
-# dependencies = ["mcp==1.30.0", "mitmproxy==12.3.1"]
-# ///
 """Run the official MCP client against the same executable that users configure."""
 import argparse
 import asyncio
@@ -20,7 +16,7 @@ from mcp.client.stdio import stdio_client
 from mitmproxy import io
 from mitmproxy.test import tflow
 
-LAUNCHER = Path(__file__).resolve().parents[1] / "catchall"
+LAUNCHER = Path(__file__).resolve().parents[2] / "catchall"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("cli", type=Path, nargs="?", default=LAUNCHER)
 parser.add_argument("--offline-only", action="store_true")

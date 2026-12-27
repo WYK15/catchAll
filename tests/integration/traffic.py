@@ -1,13 +1,8 @@
-# /// script
-# requires-python = ">=3.12,<3.13"
-# dependencies = ["mitmproxy==12.3.1", "playwright==1.66.0"]
-# ///
 """Exercise the WireGuard protocol stack with loopback streams and two temporary CAs."""
 import asyncio
 from ipaddress import ip_address
 from pathlib import Path
 import ssl
-import sys
 import tempfile
 from types import SimpleNamespace
 from unittest import TestCase
@@ -24,7 +19,6 @@ from mitmproxy.tools.web.master import WebMaster
 from mitmproxy_rs import udp
 from playwright.async_api import async_playwright, expect
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from catchall.engine.connections import ConnectionLog, ConnectionRecord
 from catchall.web.handlers.history import history_records
 from catchall.web.routes import install_routes

@@ -4,7 +4,7 @@
 
 ## 选择平台
 
-[GitHub Actions 工作流](../.github/workflows/test.yml) 仅在手动确认发布构建后生成以下程序。分支和标签推送不触发工作流，拉取请求只跑源码测试。表中列出的是验收范围。确认某个版本可用时，请检查该提交的对应任务和产物。
+[GitHub Actions 发布工作流](../.github/workflows/release.yml) 仅在手动确认发布构建后生成以下程序。分支和标签推送不触发工作流，拉取请求只跑源码测试。表中列出的是验收范围。确认某个版本可用时，请检查该提交的对应任务和产物。
 
 | 产物后缀 | 运行环境 | 验收范围 |
 | --- | --- | --- |
@@ -22,31 +22,31 @@ Intel Mac 暂不在矩阵内。当前锁定的 `argon2-cffi-bindings` 和 `crypt
 ```sh
 uv run --no-project --python 3.12 scripts/build_cli.py
 ./dist/catchall --version
-uv run --no-project --script tests/mcp_stdio.py dist/catchall --offline-only
+uv run --locked python tests/integration/mcp_stdio.py dist/catchall --offline-only
 ```
 
 在 Windows PowerShell 中使用相同的构建命令，接着运行以下两条命令。
 
 ```powershell
 ./dist/catchall.exe --version
-uv run --no-project --script tests/mcp_stdio.py dist/catchall.exe --offline-only
+uv run --locked python tests/integration/mcp_stdio.py dist/catchall.exe --offline-only
 ```
 
 ## 验收
 
 - **离线**。测试把程序复制到仓库外含中文和空格的目录，生成两份合成抓包。检查 2 条 HTTP、1 条 TLS、1 条 503 错误，核对中文搜索、脱敏、分页、文件对比、损坏文件和越界访问。成功输出 `PASS: MCP stdio, 7 offline tools`。测试客户端需要 uv，被测程序独立运行。
-- **实时**。macOS 上确认端口空闲，再执行 `uv run --no-project --script tests/mcp_stdio.py dist/catchall`。测试用源码启动临时抓包台，通过回环请求验证 10 个工具及并发等待。此项不覆盖 iPhone 真机配对。
+- **实时**。macOS 上确认端口空闲，再执行 `uv run --locked python tests/integration/mcp_stdio.py dist/catchall`。测试用源码启动临时抓包台，通过回环请求验证 10 个工具及并发等待。此项不覆盖 iPhone 真机配对。
 - **源码回归**。在安装 Google Chrome 的 Mac 上，按[工作流](../.github/workflows/test.yml) 的 `test` 任务依次执行。页面、网络协议、CLI、控制权限和 MCP 套件共用端口，不要与正在使用的抓包台并行运行。
 
-只跑回归测试时，在 Actions 选择 **Test and build catchAll → Run workflow**，保留默认选项，版本标签留空。
+只跑回归测试时，在 Actions 选择 **Source tests → Run workflow**。
 
 ## 发布版本
 
 1. 确认用户已授权构建具体版本。更新 `src/catchall/__init__.py` 中的 `__version__` 和下载说明，按功能分批提交。确认提交后，在同一提交推送匹配的版本标签。仅推送标签不会构建。
-2. 在 Actions 手动选择该提交所在的分支，填入完整标签（如 `v0.1.0-rc.1`），勾选 **Build all four targets and prepare the release draft**。也可以用以下命令直接指定标签，避免分支前移影响构建。
+2. 在 Actions 的 **Release build** 中选择该提交所在的分支，填入完整标签（如 `v0.1.0-rc.1`），勾选 **Build all four targets and prepare the release draft**。也可以将已确认且包含新工作流的标签赋给 `tag`，直接指定标签，避免分支前移影响构建。
 
    ```sh
-   gh workflow run test.yml --ref v0.1.0-rc.1 -f release_tag=v0.1.0-rc.1 -f confirm_build=true
+   gh workflow run release.yml --ref "$tag" -f release_tag="$tag" -f confirm_build=true
    ```
 
 3. 工作流先校验标签、提交和版本号。每个平台验收成功后上传独立的 `cli-*` 产物。仅当源码测试和四个目标都通过时才生成 `SHA256SUMS` 和 [Release 草稿](https://cli.github.com/manual/gh_release_create)。候选版自动标记为预发布。

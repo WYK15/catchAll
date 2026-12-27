@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 from urllib.request import urlopen
 
-CLI = Path(__file__).resolve().parents[1] / "catchall"
+CLI = Path(__file__).resolve().parents[2] / "catchall"
 DEMO = "192.0.2.1"
 URL = "http://127.0.0.1:18766/echo"
 

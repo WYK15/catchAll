@@ -1,0 +1,47 @@
+# 开发与测试
+
+在项目根目录运行。完整抓包台和浏览器端到端测试使用 macOS，浏览器测试需要已安装 Google Chrome。uv 根据 [pyproject.toml](../pyproject.toml) 和 [uv.lock](../uv.lock) 准备 Python 3.12 和依赖。
+
+```sh
+uv sync --locked --group test
+uv run --locked catchall --version
+./catchall doctor
+```
+
+CLI 应返回版本，诊断应返回成功的 JSON。未启动抓包台时 `running` 为 `false`。命令分发、实时引擎和前端资源的关系见[架构说明](architecture.md)。
+
+## 选择测试
+
+先用单元测试检查规则、脱敏、只读入口和资源。配对边界测试仅使用临时回环端口与模拟配置。
+
+```sh
+uv lock --check
+uv run --locked python -m unittest discover -s tests/unit
+uv run --locked python tests/integration/mcp_stdio.py --offline-only
+```
+
+完整回归使用合成数据、临时状态目录和回环流量。请在端口空闲时依次运行，避免干扰已启动的抓包台。
+
+```sh
+uv run --locked --group test python tests/e2e/web.py
+uv run --locked --group test python tests/integration/traffic.py
+uv run --locked python tests/e2e/cli.py
+uv run --locked python tests/integration/control.py
+uv run --locked python tests/integration/mcp_stdio.py
+```
+
+每个脚本都应输出 `PASS` 并正常退出。回环测试覆盖浏览器配对页、协议、两种启动入口、授权操作和 MCP。手机扫码、实际隧道和证书信任需要另行真机验证。
+
+修改 JavaScript 后可使用 Node.js 做语法检查。Node.js 只用于开发检查，运行抓包台不需要它。
+
+```sh
+for file in src/catchall/web/static/js/*.js src/catchall/web/static/workers/*.js; do
+  node --check "$file" || break
+done
+```
+
+## 依赖与工作流
+
+- 运行、测试、打包依赖分别在项目依赖、`test` 组和 `build` 组中声明。修改依赖后运行 `uv lock`，检查版本变化并一起提交锁文件。
+- [Source tests](../.github/workflows/test.yml) 供 PR、手动测试及发布流程复用。普通提交和标签推送都不会触发打包。
+- [Release build](../.github/workflows/release.yml) 只接受手动触发。确认目标版本后按[发布步骤](releases.md#发布版本)操作。构建产物与源码验收分开记录。
