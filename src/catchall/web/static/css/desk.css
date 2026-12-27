@@ -1,0 +1,63 @@
+#desk-record { align-self: center; margin: 0 10px; border: 1px solid currentColor; color: #15805b; background: transparent; }
+#desk-record[data-recording=true] { color: #d34646; }
+#desk-clear { background: transparent; color: var(--mitmweb-accent); border: 0; padding: 4px 14px; cursor: pointer; }
+#desk-clear:hover { color: #d34646; background: #d3464610; }
+.flow-detail section.request { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+.flow-detail .request > .first-line { flex: none; }
+.flow-detail .request > .headers { flex: 0 1 var(--request-headers-height, 42%); min-height: 44px; overflow: auto; }
+.flow-detail .request > .headers + hr {
+    flex: 0 0 12px; margin: 0 -12px; border: 0; cursor: row-resize; touch-action: none;
+    background: linear-gradient(currentColor, currentColor) center / 38px 3px no-repeat,
+                linear-gradient(var(--mitmweb-border-strong), var(--mitmweb-border-strong)) center / 100% 1px no-repeat;
+    color: var(--mitmweb-fg-muted);
+}
+.flow-detail .request > .headers + hr:is(:hover,:active) { color: var(--mitmweb-accent); background-color: #3388cf18; }
+.flow-detail .request > .contentview { flex: 1 0 80px; overflow: auto; }
+.flow-detail .request .contentview pre,
+.flow-detail .request .codeeditor .cm-content {
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: break-spaces;
+    overflow-wrap: anywhere;
+}
+.flow-detail .request > .trailers { flex: none; max-height: 20%; overflow: auto; }
+#ssl-panel { width: min(860px, 94vw); }
+#block-panel { width: min(640px, 94vw); }
+.ssl-columns { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(310px,100%),1fr)); gap: 18px; }
+.ssl-columns .rule-toolbar { justify-content: space-between; }
+.ssl-columns .rule-list { margin-top: 8px; }
+.rule-dialog p { color: var(--mitmweb-fg-muted); line-height: 1.6; }
+.bp-fields textarea { padding: 6px 8px; resize: vertical; }
+#desk-tools { padding: 4px 14px; border: 0; background: transparent; color: var(--mitmweb-accent); cursor: pointer; }
+#desk-tools::after { content: '▾'; font-size: 11px; margin-left: 6px; }
+#desk-tools:is(:hover,[aria-expanded=true]) { background: #4488bb20; }
+#desk-tools-menu {
+    position: fixed; inset: auto; margin: 0; padding: 5px; width: min(244px, 94vw); max-height: calc(100vh - 12px);
+    overflow: auto; border: 1px solid #8886; border-radius: 9px; box-shadow: 0 8px 28px #0003;
+    background: var(--mitmweb-bg, Canvas); color: var(--mitmweb-fg, CanvasText);
+}
+#desk-tools-menu button {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 6px 12px;
+    border: 0; border-radius: 5px; background: transparent; color: inherit; cursor: pointer; font: 14px/1.5 system-ui;
+}
+#desk-tools-menu button:hover, #desk-tools-menu:not(:has(button:hover)) button:focus-visible {
+    background: #186acb; color: white; outline: none;
+}
+#desk-tools-menu .tools-divider { position: relative; margin-top: 9px; }
+#desk-tools-menu .tools-divider::before { content: ''; position: absolute; inset: -5px 5px auto; border-top: 1px solid #8885; }
+#desk-tools-menu [data-count]::after, header nav.nav-tabs [data-count]::after {
+    content: attr(data-count); font-size: 11px; margin-left: 5px; padding: 1px 5px;
+    background: #4488bb24; border-radius: 8px;
+}
+header nav.nav-tabs [data-count="0"]::after { display: none; }
+header nav.nav-tabs [data-count="暂停"]::after { color: var(--mitmweb-fg-muted); }
+header nav.nav-tabs { overflow-x: auto; }
+header nav.nav-tabs > * { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 850px) { header nav.nav-tabs .desk-shortcut { display: none; } }
+#cert-panel { width: min(680px, 94vw); user-select: text; }
+.cert-guide { display: flex; gap: 24px; align-items: start; }
+#cert-panel img { flex: none; width: 165px; background: white; image-rendering: pixelated; border-radius: 8px; border: 1px solid #8884; }
+#cert-panel ol { display: grid; gap: 14px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.55; }
+@media (max-width: 580px) { .cert-guide { flex-direction: column; align-items: center; } }
+#cert-panel strong { display: block; margin-bottom: 4px; }
+#cert-panel code { white-space: nowrap; user-select: all; }

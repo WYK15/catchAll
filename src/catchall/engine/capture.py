@@ -4,13 +4,13 @@ import html
 import json
 import sys
 import webbrowser
-from pathlib import Path
 
 from mitmproxy import ctx, exceptions, http
 
 from catchall.config import DEMO, PREVIEW_PORT, VPN_PORT
 from catchall.rules.breakpoints import build_breakpoints
 from catchall.rules.storage import load_rules, save_rules
+from catchall.web.resources import template
 
 from .wireguard import pairing_qr
 
@@ -38,7 +38,7 @@ class CaptureDesk:
             webbrowser.open(self.page.as_uri())
 
     def write_pairing_page(self, web_url):
-        layout = (Path(__file__).parents[1] / "web/templates/pair.html").read_text(encoding="utf-8")
+        layout = template("standalone.html").decode("utf-8")
         for key, value in {
             "QR": pairing_qr(self.state, self.hosts, self.endpoint, self.routes), "DESK": html.escape(web_url, quote=True),
             "PREVIEW": f"http://127.0.0.1:{PREVIEW_PORT}/",

@@ -1,4 +1,4 @@
-import {ruleEditor} from './breakpoint-editor.js';
+import {ruleEditor} from './rule-editor.js';
 
 export const panel = document.createElement('dialog');
 panel.id = 'block-panel';

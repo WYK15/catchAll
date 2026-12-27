@@ -26,7 +26,8 @@ from playwright.async_api import async_playwright, expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from catchall.engine.connections import ConnectionLog, ConnectionRecord
-from catchall.web.routes import history_records, install_routes
+from catchall.web.handlers.history import history_records
+from catchall.web.routes import install_routes
 
 LOCAL = "127.0.0.1"
 

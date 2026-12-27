@@ -1,0 +1,37 @@
+.flow-table { container-type: inline-size }
+.flow-table .col-comment { width: clamp(230px, 24cqw, 360px) }
+.flow-table .col-timestamp { width: 184px }
+.flow-table .col-time { width: 62px }
+@supports (anchor-scope: --path) {
+    .flow-table tr:has(.col-icon:is([title=tcp],[title=udp])):has(.col-comment:not(:empty)) {
+        position: relative;
+        anchor-scope: --path;
+        --label: clamp(320px, 26cqw, 360px);
+        & .col-path {
+            anchor-name: --path;
+            text-indent: var(--label);
+        }
+        & .col-comment {
+            position: absolute;
+            position-anchor: --path;
+            left: anchor(left);
+            top: 0;
+            width: min(var(--label), anchor-size(width));
+            height: 100%;
+            line-height: 30px;
+            padding-block: 0;
+            font-weight: 600;
+            box-shadow: inset 3px 0 #269888;
+        }
+    }
+}
+@container (max-width: 940px) {
+    .flow-table .col-timestamp { display: none }
+    .flow-table .col-status { width: 56px }
+    .flow-table .col-comment { width: 210px }
+}
+@container (max-width: 720px) {
+    .flow-table .col-icon, .flow-table .col-time { display: none }
+    .flow-table .col-size { width: 58px }
+    .flow-table table { min-width: 620px }
+}

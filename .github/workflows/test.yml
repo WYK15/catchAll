@@ -28,7 +28,7 @@ jobs:
       - run: uv lock --check
       - run: |
           node --check src/catchall/web/server.mjs
-          for file in src/catchall/web/static/js/*.js; do node --check "$file"; done
+          for file in src/catchall/web/static/{js,workers}/*.js; do node --check "$file"; done
       - run: uv run --no-project --script tests/smoke.py
       - run: uv run --no-project --script tests/traffic.py
       - run: uv run --no-project --script tests/agent.py

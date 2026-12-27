@@ -25,7 +25,7 @@ const address = '127.0.0.1:18767';
 const origin = 'http://' + address;
 const prefix = '/' + randomBytes(24).toString('hex') + '/';
 const pageUrl = origin + prefix;
-const html = await readFile(path.join(directory, 'templates/keywords.html'));
+const html = await readFile(path.join(directory, 'templates/pairing.html'));
 let engine;
 let queue = Promise.resolve();
 let replies;
