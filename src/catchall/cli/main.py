@@ -1,5 +1,8 @@
 import json
 import shutil
+import platform
+import os
+from importlib.util import find_spec
 import sys
 
 from mitmproxy import version
@@ -24,7 +27,15 @@ def run(argv, default_state, *, launcher=False):
         launch(a, state, machine=True)
         return None
     if a.op == "doctor":
-        data = dict(python=sys.version.split()[0], mitmproxy=version.VERSION,
+        from catchall.web.resources import ROOT
+        data = dict(platform=sys.platform, architecture=platform.machine(),
+                    packaged=bool(getattr(sys, "frozen", False)),
+                    transport="named-pipe" if os.name == "nt" else "unix",
+                    engine=find_spec("mitmproxy_rs") is not None,
+                    resources=all(ROOT.joinpath(name).is_file() for name in
+                                  ("templates/pairing.html", "templates/standalone.html", "static/js/app.js")),
+                    state_exists=state.is_dir(),
+                    python=sys.version.split()[0], mitmproxy=version.VERSION,
                     node=bool(shutil.which("node")), uv=bool(shutil.which("uv")), offline=True)
         try:
             data["running"] = request(state, ["status"], 0)["ok"]

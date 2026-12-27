@@ -1,18 +1,19 @@
 """WireGuard capture desk, using mitmweb for flow inspection and editing."""
 import asyncio
-from catchall.platforms.state import instance_lock
 import ipaddress
 import json
 import logging
 import os
 import re
 import signal
+import sys
 import webbrowser
 
 from mitmproxy import options
 from mitmproxy.tools.web.master import WebMaster
 
 from catchall.config import DEMO, DEMO_BREAKPOINT, PREVIEW_PORT, VPN_PORT, WEB_PORT
+from catchall.platforms.state import instance_lock
 from catchall.web.certificates import CertificateQR
 from catchall.web.routes import install_routes
 
@@ -40,6 +41,9 @@ class DeskMaster(WebMaster):
                 mode = f"独立抓包台（{scope}）"
             print(f"{mode}已启动。配对页：{self.desk.page}\n按 Control-C 停止。", flush=True)
         if self.desk.open_browser:
+            if sys.platform == "linux" and not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
+                logging.warning("未检测到图形环境，请在本机桌面打开状态目录中的配对页。")
+                return
             try:
                 if not webbrowser.open(self.desk.page.as_uri()):
                     logging.warning("请手动打开状态目录中的配对页。")
@@ -84,6 +88,17 @@ async def run(args, state, *, machine):
             intercept=intercept,
         )
         loop = asyncio.get_running_loop()
-        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-            loop.add_signal_handler(sig, master.shutdown)
-        await master.run()
+        if os.name == "nt":
+            def shutdown(*_):
+                loop.call_soon_threadsafe(master.shutdown)
+
+            previous = {sig: signal.signal(sig, shutdown) for sig in (signal.SIGINT, signal.SIGBREAK)}
+            try:
+                await master.run()
+            finally:
+                for sig, handler in previous.items():
+                    signal.signal(sig, handler)
+        else:
+            for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+                loop.add_signal_handler(sig, master.shutdown)
+            await master.run()

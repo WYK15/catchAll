@@ -9,8 +9,8 @@ from catchall.protocol.parser import parse
 
 
 def launch(args, state, *, machine):
-    if sys.platform != "darwin" or getattr(sys, "frozen", False):
-        raise Problem("UNSUPPORTED_CAPABILITY", "启动抓包台需要 macOS 源码版。")
+    if sys.platform not in ("darwin", "linux", "win32"):
+        raise Problem("UNSUPPORTED_CAPABILITY", "该系统未适配实时抓包。")
     if (args.host or args.all) and not args.standalone:
         raise Problem("INVALID_ARGUMENT", "请在独立模式 --standalone 下使用 --host 或 --all。")
     if bool(args.traffic_host) != ("traffic" in args.allow):

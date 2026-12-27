@@ -29,7 +29,7 @@ FILES = {"session_info", "compare_sessions"}
 
 @asynccontextmanager
 async def connect(tmp, *, live=True, files=True):
-    args = ["mcp", "serve", "--state-dir", str(tmp)]
+    args = ["mcp", "serve", "--state-dir", str(tmp / "state")]
     if files:
         args += ["--capture-dir", str(tmp / "samples")]
     if not live:
@@ -59,7 +59,7 @@ async def connect(tmp, *, live=True, files=True):
 
 
 def cli(tmp, *args):
-    return json.loads(subprocess.check_output([CLI, *args, "--state-dir", tmp],
+    return json.loads(subprocess.check_output([CLI, *args, "--state-dir", tmp / "state"],
                                               cwd=tmp / "samples", timeout=15))["data"]
 
 
@@ -131,11 +131,11 @@ async def offline(tmp):
 
 
 async def live(tmp):
-    with subprocess.Popen([LAUNCHER, "start", "--confirm", "--endpoint", "127.0.0.1",
-                           "--state-dir", tmp, "--allow", "capture"], stdout=subprocess.PIPE) as desk:
+    with subprocess.Popen([CLI, "start", "--confirm", "--endpoint", "127.0.0.1",
+                           "--state-dir", tmp / "state", "--allow", "capture", "--allow", "stop"], stdout=subprocess.PIPE) as desk:
         try:
             deadline = time.monotonic() + 60
-            while not (tmp / "关键词配置.html").exists():
+            while not (tmp / "state" / "关键词配置.html").exists():
                 assert desk.poll() is None and time.monotonic() < deadline
                 await asyncio.sleep(.1)
             async with connect(tmp) as call:
@@ -159,8 +159,13 @@ async def live(tmp):
                 assert (await call("session_info", file="a.mitm"))["total"] == 1
             assert cli(tmp, "status")["recording"]
         finally:
-            desk.terminate()
-            desk.wait(timeout=15)
+            try:
+                session = cli(tmp, "status")["session_id"]
+                cli(tmp, "stop", "--session", session, "--confirm")
+                assert desk.wait(timeout=30) == 0
+            finally:
+                if desk.poll() is None:
+                    desk.kill()
 
 
 async def main():

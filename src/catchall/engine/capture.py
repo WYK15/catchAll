@@ -16,7 +16,7 @@ DEMO_FORM = """<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>测试请求</title><h1>测试请求</h1>
 <form method="post" action="/echo"><label>消息 <input name="message" value="before"></label>
-<button>发送到 /echo</button></form><p>在 Mac 抓包窗口点 Resume 放行，此页会显示收到的内容。需要改消息时，可先点 Edit。</p></html>"""
+<button>发送到 /echo</button></form><p>在电脑抓包窗口点 Resume 放行，此页会显示收到的内容。需要改消息时，可先点 Edit。</p></html>"""
 
 
 class CaptureDesk:

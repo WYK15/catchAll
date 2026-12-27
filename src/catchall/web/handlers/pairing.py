@@ -31,7 +31,7 @@ class PairingHandler(RequestHandler):
     def prepare(self):
         uri = self.request.uri
         if self.request.host != ADDRESS or not uri.startswith(self.prefix):
-            return self.reject(404, "请从 Mac 的 iPhone 配对页进入。")
+            return self.reject(404, "请从电脑的 iPhone 配对页进入。")
         self.resource = uri[len(self.prefix):]
         if self.resource not in ("config", "breakpoints") and not (
                 self.request.method == "GET" and self.resource == ""):
