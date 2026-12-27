@@ -1,4 +1,4 @@
-"""macOS WireGuard capture desk, using mitmweb for flow inspection and editing."""
+"""WireGuard capture desk, using mitmweb for flow inspection and editing."""
 import html
 import json
 
@@ -37,7 +37,7 @@ class CaptureDesk:
             "HOSTS": html.escape(", ".join(self.hosts)) if self.hosts else "全部 IPv4 域名及地址",
         }.items():
             layout = layout.replace("{{" + key + "}}", value)
-        self.page.write_text(layout)
+        self.page.write_text(layout, encoding="utf-8")
 
     async def request(self, flow: http.HTTPFlow):
         if flow.request.host != DEMO or flow.response or flow.error:

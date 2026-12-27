@@ -1,6 +1,6 @@
-"""macOS WireGuard capture desk, using mitmweb for flow inspection and editing."""
+"""WireGuard capture desk, using mitmweb for flow inspection and editing."""
 import asyncio
-import fcntl
+from catchall.platforms.state import instance_lock
 import ipaddress
 import json
 import logging
@@ -49,12 +49,7 @@ class DeskMaster(WebMaster):
 
 async def run(args, state, *, machine):
     os.umask(0o077)
-    state.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with (state / "instance.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise ValueError("抓包台已在运行。请先停止当前实例，再用新的目标配置启动。")
+    with instance_lock(state):
         if not args.standalone or args.all:
             hosts, routes = [], ["0.0.0.0/0"]
         else:

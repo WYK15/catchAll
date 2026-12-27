@@ -3,6 +3,7 @@ import os
 from datetime import datetime, timezone
 
 from catchall import Problem
+from catchall.platforms.state import check_link
 
 
 def audit(control, action, result):
@@ -10,7 +11,8 @@ def audit(control, action, result):
                  action=action, result=result)
     path = control.state / "agent-operations.jsonl"
     try:
-        fd = os.open(path, os.O_APPEND | os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+        check_link(path)
+        fd = os.open(path, os.O_APPEND | os.O_CREAT | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0), 0o600)
         with os.fdopen(fd, "a") as stream:
             stream.write(json.dumps(event) + "\n")
     except OSError:

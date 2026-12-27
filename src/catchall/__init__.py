@@ -1,8 +1,8 @@
 """Local catchAll inspection and control tools."""
-from pathlib import Path
+from .platforms.state import default_state
 
 __version__ = "0.1.0-rc.1"
-DEFAULT_STATE = Path.home() / "Library/Application Support/MacPacketLab"
+DEFAULT_STATE = default_state()
 
 
 class Problem(Exception):

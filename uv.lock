@@ -224,6 +224,7 @@ dependencies = [
     { name = "mcp" },
     { name = "mitmproxy" },
     { name = "mitmproxy-rs" },
+    { name = "pywin32", marker = "sys_platform == 'win32'" },
     { name = "segno" },
     { name = "tornado" },
 ]
@@ -244,6 +245,7 @@ requires-dist = [
     { name = "mcp", specifier = "==1.30.0" },
     { name = "mitmproxy", specifier = "==12.3.1" },
     { name = "mitmproxy-rs" },
+    { name = "pywin32", marker = "sys_platform == 'win32'" },
     { name = "segno", specifier = "==1.6.6" },
     { name = "tornado" },
 ]

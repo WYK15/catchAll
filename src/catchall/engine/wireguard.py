@@ -31,7 +31,7 @@ def host_routes(names):
 
 
 def pairing_qr(state, hosts, endpoint, routes):
-    keys = json.loads((state / "wireguard.conf").read_text())
+    keys = json.loads((state / "wireguard.conf").read_text(encoding="utf-8"))
     dns = "" if hosts else "DNS = 10.0.0.53\n"
     config = (
         f"[Interface]\nPrivateKey = {keys['client_key']}\nAddress = 10.0.0.1/32\n{dns}\n"
