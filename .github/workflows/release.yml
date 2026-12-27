@@ -1,76 +1,52 @@
-name: Release build
+name: Release draft
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Existing release tag at this commit'
+        description: 'Existing release tag at the selected commit'
         type: string
         required: true
-      confirm_build:
-        description: 'Build all four targets and prepare the release draft'
+      candidate_run_id:
+        description: 'Successful Candidate verification run ID'
+        type: string
+        required: true
+      confirm_draft:
+        description: 'Reuse these verified binaries and create a draft only'
         type: boolean
         default: false
 permissions:
-  contents: read
+  contents: write
+  actions: read
+concurrency:
+  group: release-${{ inputs.release_tag }}
+  cancel-in-progress: false
 jobs:
-  test:
-    needs: verify-release
-    uses: ./.github/workflows/test.yml
-
-  verify-release:
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_build
+  draft:
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_draft
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     env:
       RELEASE_TAG: ${{ inputs.release_tag }}
+      RUN_ID: ${{ inputs.candidate_run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Match tag, selected commit and CLI version
+      - name: Verify candidate, tag and four archive digests
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
-            echo "::error::Enter the exact stable or RC tag to confirm the release build."
-            exit 1
-          fi
-          test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
-          test "v$(python3 -c 'from src.catchall import __version__; print(__version__)')" = "$RELEASE_TAG"
-
-  binary:
-    needs: verify-release
-    uses: ./.github/workflows/binary.yml
-    with:
-      release_tag: ${{ inputs.release_tag }}
-
-  draft:
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_build
-    needs: [test, binary]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          pattern: cli-*
-          merge-multiple: true
-          path: release
-      - name: Verify assets and create a draft only
+          python3 scripts/stage_release.py "$GITHUB_REPOSITORY" "$RUN_ID" "$RELEASE_TAG" release
+          echo "Verified [candidate $RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID) for $RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
+      - name: Create a draft without rebuilding
         working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          tag="$RELEASE_TAG"
-          assets=()
-          for target in macos-arm64 linux-x64 linux-arm64 windows-x64.exe; do
-            file="catchall-${tag#v}-$target"
-            test -s "$file"
-            assets+=("$file")
-          done
-          sha256sum "${assets[@]}" > SHA256SUMS
+          sha256sum -c SHA256SUMS
           flags=(--draft)
-          if [[ "$tag" == *-rc.* ]]; then flags+=(--prerelease); fi
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "catchAll $tag" --generate-notes "${flags[@]}" "${assets[@]}" SHA256SUMS
+          if [[ "$RELEASE_TAG" == *-rc.* ]]; then flags+=(--prerelease); fi
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "catchAll $RELEASE_TAG" --generate-notes "${flags[@]}" catchall-* SHA256SUMS

@@ -4,7 +4,7 @@ v0.1.0-rc.2 的单文件程序内含 Python、抓包引擎、网页资源、CLI 
 
 ## 选择平台
 
-[GitHub Actions 发布工作流](../.github/workflows/release.yml) 与手动候选验证共用[四平台构建任务](../.github/workflows/binary.yml)。分支和标签推送不触发工作流，拉取请求只跑源码测试。表中列出的是验收范围。确认某个版本可用时，请检查该提交的对应任务和产物。
+只有[候选验证](../.github/workflows/candidate.yml)会调用[四平台构建任务](../.github/workflows/binary.yml)。发布直接使用验收通过的文件。分支和标签推送不触发工作流，拉取请求只跑源码测试。表中列出的是验收范围。确认某个版本可用时，请检查该提交的对应任务和产物。
 
 | 产物后缀 | 验收环境 | 本机通信 |
 | --- | --- | --- |
@@ -44,19 +44,26 @@ uv run --locked python tests/integration/mcp_stdio.py dist/catchall.exe --offlin
 
 ## 验证候选版本
 
-用户确认目标版本后，在 [Candidate verification](../.github/workflows/candidate.yml) 手动选择验证分支，填写与源码一致的版本（含 `v`），勾选 **Verify all four binaries**。此入口只上传 Actions 产物，无需标签，也不会创建 Release。逐项核对提交、源码测试和四个平台的结果。未勾选时跳过验证。候选验证和发布各自只调用一次四平台构建，复用的源码测试不包含构建任务。
+用户确认目标版本后，更新 `src/catchall/__init__.py` 中的版本号，按功能分批提交并推送验证分支。在 **Candidate verification** 选择该分支，填写完整版本，勾选 **Verify all four binaries**。也可用以下命令，先把 `tag` 和 `branch` 设为已确认的版本和分支。
+
+```sh
+gh workflow run candidate.yml --ref "$branch" -f release_tag="$tag" -f confirm_build=true
+```
+
+等源码测试、版本检查和四个平台全部通过。记下运行页面 URL 中 `actions/runs/` 后的数字，作为 `run_id`。它标识整次验收，不能用单个任务或产物的 ID 代替。此时不用打标签，也不会创建 Release。
 
 ## 发布版本
 
-1. 确认用户已授权构建具体版本。更新 `src/catchall/__init__.py` 中的 `__version__` 和下载说明，按功能分批提交。确认提交后，在同一提交推送匹配的版本标签。仅推送标签不会构建。
-2. 在 Actions 的 **Release build** 中选择该提交所在的分支，填入完整标签（如 `v0.1.0-rc.2`），勾选 **Build all four targets and prepare the release draft**。也可以将已确认且包含新工作流的标签赋给 `tag`，直接指定标签，避免分支前移影响构建。
+1. 确认用户授权的版本和验收记录。将通过的候选提交合入目标分支，保留提交历史。可以在之后更新 `README.md` 和 `docs/` 内的 Markdown。其他文件变化、压缩合并或变基导致候选提交不在标签历史中时，需重新验收。
+2. 将匹配版本号的标签推到目标提交。在 [Release draft](../.github/workflows/release.yml) 选择该提交，填写 `release_tag`、`candidate_run_id`，勾选创建草稿。也可直接按标签运行，确保标签已包含本版工作流。
 
    ```sh
-   gh workflow run release.yml --ref "$tag" -f release_tag="$tag" -f confirm_build=true
+   gh workflow run release.yml --ref "$tag" -f release_tag="$tag" -f candidate_run_id="$run_id" -f confirm_draft=true
    ```
 
-3. 工作流先校验标签、提交和版本号。每个平台验收成功后上传独立的 `cli-*` 产物。仅当源码测试和四个目标都通过时才生成 `SHA256SUMS` 和 [Release 草稿](https://cli.github.com/manual/gh_release_create)。候选版自动标记为预发布。
-4. 发布前核对许可材料、平台范围和变更说明。工作流未配置开发者签名或公证。未签名的预览版需在下载页说明系统限制，并提供源码入口。正式发布 macOS 版前完成 Developer ID 签名、公证并验证下载后能启动。替换产物后重新验收，并用最终文件重新生成校验清单。确认草稿中的文件及校验值后再手动发布。
+3. 发布只使用一个 Linux 任务。[校验脚本](../scripts/stage_release.py)核对标签、版本和同仓库手动验收记录，按唯一产物 ID 下载，逐个验证归档 SHA-256 和文件名。随后对原始程序生成 `SHA256SUMS` 并创建草稿。带 `-rc.N` 的版本标记为预发布。不会重新构建、重跑源码测试或自动公开。
+4. 验收未通过、产物缺失、重名、过期或校验失败时停止。先检查运行 ID 和日志。网络中断可重试草稿任务。确需重新打包时，先确认目标版本，再手动运行候选验证。不要混用不同运行的产物。
+5. 发布前核对许可、变更说明、平台范围、附件和校验值。预览版需说明签名限制并提供源码入口。正式发布 macOS 版前完成 Developer ID 签名和公证，验收签名后的最终文件。用户授权公开该版本后再发布草稿。
 
 ## 校验与升级
 

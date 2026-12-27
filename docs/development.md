@@ -47,5 +47,6 @@ done
 ## 依赖与工作流
 
 - 运行、测试、打包依赖分别在项目依赖、`test` 组和 `build` 组中声明。修改依赖后运行 `uv lock`，检查版本变化并一起提交锁文件。
-- [Source tests](../.github/workflows/test.yml) 供 PR、手动测试及发布流程复用。普通提交和标签推送都不会触发打包。
-- [Release build](../.github/workflows/release.yml) 只接受手动触发。确认目标版本后按[发布步骤](releases.md#发布版本)操作。构建产物与源码验收分开记录。
+- [Source tests](../.github/workflows/test.yml) 供 PR、手动测试及候选验证复用。普通提交和标签推送都不会触发打包。
+- [Candidate verification](../.github/workflows/candidate.yml) 经手动确认版本后构建并验收四个平台。
+- [Release draft](../.github/workflows/release.yml) 根据指定的候选运行 ID 创建草稿，详见[发布步骤](releases.md#发布版本)。本地可运行 `uv run --locked python -m unittest discover -s tests/unit -p test_release.py` 验证产物筛选，不会连接 GitHub。

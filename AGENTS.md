@@ -32,4 +32,5 @@ Run desk suites sequentially. Temporary state directories isolate files but shar
 - Split commits by feature. Keep each change with its tests and documentation.
 - Run source tests for routine changes. Keep binary builds off push, tag and pull request triggers.
 - Start a release build only after the user explicitly confirms the target version. Follow [the manual release workflow](docs/releases.md#发布版本), verify the tag and commit, and check each target before claiming support.
+- Build once in Candidate verification. For Release draft, pass the successful candidate run ID. Never mix runs or rebuild automatically if verification fails.
 - Keep the release in draft unless the user authorizes publication of that version.
