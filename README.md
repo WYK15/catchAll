@@ -2,7 +2,22 @@
 
 在 Mac 上查看和调试 iPhone 的网络请求。手机通过 WireGuard 把流量发到 Mac，你可以在浏览器里搜索请求、按域名解密 HTTPS、设置断点、修改并放行请求，或将会话保存为 `.mitm` 文件。无需越狱或配置 Wi-Fi HTTP 代理。
 
-已有抓包文件？直接用 [CLI 离线分析](#离线分析) 或 [MCP](docs/mcp.md)，无需连接手机或启动抓包台。
+已有 `.mitm` 文件可直接[下载 CLI](#下载安装)，离线分析或接入 [MCP](docs/mcp.md)。要从 iPhone 抓取新流量，请按[快速开始](#快速开始)启动 macOS 抓包台。
+
+## 下载安装
+
+在 [v0.1.0-rc.1 预览版](https://github.com/WYK15/catchAll/releases/tag/v0.1.0-rc.1) 的 **Assets** 下载对应程序和 `SHA256SUMS`。单文件程序内含 CLI 和只读 MCP 服务，无需安装 Python、uv 或 Node.js。它可以分析本地文件，在 Mac 上还可查询已运行的抓包台。
+
+| 系统 | 下载文件 |
+| --- | --- |
+| macOS · Apple Silicon | [catchall-0.1.0-rc.1-macos-arm64](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.1/catchall-0.1.0-rc.1-macos-arm64) |
+| Linux · x86-64 | [catchall-0.1.0-rc.1-linux-x64](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.1/catchall-0.1.0-rc.1-linux-x64) |
+| Linux · ARM64 | [catchall-0.1.0-rc.1-linux-arm64](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.1/catchall-0.1.0-rc.1-linux-arm64) |
+| Windows · x64 | [catchall-0.1.0-rc.1-windows-x64.exe](https://github.com/WYK15/catchAll/releases/download/v0.1.0-rc.1/catchall-0.1.0-rc.1-windows-x64.exe) |
+
+在下载目录[核对 SHA-256](docs/releases.md#校验与升级)，将程序放进空目录，重命名为 `catchall`（Windows 用 `catchall.exe`）。macOS 和 Linux 执行 `chmod +x ./catchall`，再运行 `./catchall --version`。Windows 在 PowerShell 中运行 `./catchall.exe --version`。显示 `catchall 0.1.0-rc.1` 即可使用。
+
+macOS 预览版未经 Developer ID 签名和公证，系统可能阻止打开。可改用下面的源码入口。请保留仓库里的同名启动脚本。
 
 ## 快速开始
 
@@ -24,14 +39,14 @@ cd catchAll
 
 ## 离线分析
 
-在 macOS 项目目录下，把 `sample.mitm` 换成自己的抓包文件。首次执行时 uv 会安装依赖。
+在程序所在目录运行以下命令，把 `sample.mitm` 换成自己的文件。Windows 使用 `./catchall.exe`。macOS 也可直接在源码目录运行，首次执行由 uv 安装依赖。
 
 ```sh
 ./catchall session info ./sample.mitm
 ./catchall analyze errors --file ./sample.mitm
 ```
 
-第一条返回记录数和时间范围，第二条列出失败的请求与连接。CLI 输出 JSON。使用单文件程序时，将 `./catchall` 换成对应程序路径。
+第一条返回记录数和时间范围，第二条列出失败的请求与连接。CLI 输出 JSON。
 
 ## 使用指南
 
