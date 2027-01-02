@@ -1,0 +1,2 @@
+-keep class com.catchall.catchflutter.XposedEntry { *; }
+-keep class com.catchall.catchflutter.NativeBridge { *; }
