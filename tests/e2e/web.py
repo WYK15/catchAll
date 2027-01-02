@@ -226,7 +226,7 @@ def check_sessions(capture, demo, tmp):
     expect(find_dialog).to_be_visible()
     find_dialog.get_by_text("Request URL", exact=True).click()
     find_dialog.get_by_text("Response Body", exact=True).click()
-    find_dialog.get_by_label("查找内容").fill("192.0.2.1/")
+    find_dialog.get_by_label("查找内容").fill("10.0.0.2/")
     find_dialog.get_by_role("button", name="Find", exact=True).click()
     find_dialog.locator(".find-results button").filter(has_text="GET").first.dblclick()
     expect(capture.locator(".flow-table tr.selected")).to_contain_text("GET")
@@ -423,20 +423,29 @@ def check_breakpoints(browser, config, tmp):
     expect(ssl_rules.first).to_contain_text("test")
     expect(first_get).to_be_visible()
     capture.keyboard.press("Escape")
-    open_tool(capture, "Cert · iPhone 证书")
+    open_tool(capture, "Cert · 安装证书")
     guide = capture.locator("#cert-panel")
     expect(panel).to_be_hidden()
     expect(guide).to_be_visible()
     qr = guide.get_by_role("img", name="扫码下载抓包证书")
     expect(qr).to_be_in_viewport(ratio=1)
     assert qr.evaluate("async image => { await image.decode(); return image.naturalWidth > 0; }")
-    certificate = capture.request.get("http://127.0.0.1:18766/ca.cer")
-    assert certificate.ok and certificate.headers["content-type"] == "application/x-x509-ca-cert"
-    for text in ("WireGuard", "http://192.0.2.1/ca.cer", "已下载描述文件", "证书信任设置",
-                 "mitmproxy", "https://192.0.2.1/"):
+    for cert_path in ("/ssl", "/cer"):
+        certificate = capture.request.get(f"http://127.0.0.1:18766{cert_path}")
+        assert certificate.ok and certificate.headers["content-type"] == "application/x-x509-ca-cert"
+        assert certificate.headers["content-disposition"] == 'attachment; filename="catchall.cer"'
+    for text in ("WireGuard", "http://catch.pro/ssl", "http://10.0.0.2/cer", "已下载描述文件",
+                 "证书信任设置", "Android 安装", "catchall.cer", "https://catch.pro/"):
         expect(guide).to_contain_text(text)
     assert guide.evaluate("element => element.matches(':modal')")
     guide.get_by_role("button", name="关闭").click()
+    pairing_tab = capture.get_by_role("link", name="配对", exact=True)
+    pairing_tab.click()
+    pairing_panel = capture.locator("#pairing-panel")
+    expect(pairing_panel).to_be_visible()
+    expect(pairing_panel.locator("#pairing-endpoint")).to_contain_text("127.0.0.1:51820")
+    capture.wait_for_function("document.getElementById('pairing-qr').naturalWidth > 0")
+    pairing_panel.get_by_role("button", name="关闭").click()
     expect(capture).to_have_url(selected)
     expect(first_get).to_be_visible()
     breakpoints = capture.get_by_role("link", name="Breakpoints", exact=True)
@@ -591,7 +600,7 @@ def check_restored(browser, config, cleared):
             expect(rules.first).to_contain_text("test")
         else:
             expect(rules.first.locator(".bp-description > span")).to_have_text(
-                ["POST", "192.0.2.1/echo", "请求＋响应"])
+                ["POST", "10.0.0.2/echo", "请求＋响应"])
         expect(rules.first.get_by_role("checkbox")).to_be_checked()
         expect(rules.last).to_contain_text("disabled.test")
         expect(rules.last.get_by_role("checkbox")).not_to_be_checked()

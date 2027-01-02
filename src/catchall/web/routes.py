@@ -6,6 +6,7 @@ from mitmproxy.tools.web import app
 from . import resources
 from .handlers.flows import DeskFlows, DeskReplay, DeskUpdates, RequestJSONView
 from .handlers.history import DeskDump
+from .handlers.pairing import DeskPairing
 from .handlers.rules import BreakpointConfig, LocationConfig
 
 
@@ -32,6 +33,7 @@ def install_routes(master, connections):
         (r"/flows/(?P<flow_id>[0-9a-f\-]+)/replay", DeskReplay),
         (f"/({scripts})", TabScript),
         (r"/breakpoints", BreakpointConfig),
+        (r"/pairing-config", DeskPairing),
         (r"/ssl-config", LocationConfig, {"connections": connections, "settings": connections.ssl}),
         (r"/block-list", LocationConfig, {"connections": connections, "settings": connections.blocks}),
     ])

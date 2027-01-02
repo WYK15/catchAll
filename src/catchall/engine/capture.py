@@ -1,10 +1,11 @@
 """WireGuard capture desk, using mitmweb for flow inspection and editing."""
 import html
 import json
+import socket
 
-from mitmproxy import ctx, exceptions, http
+from mitmproxy import ctx, dns, exceptions, http
 
-from catchall.config import DEMO, PREVIEW_PORT, VPN_PORT
+from catchall.config import DEMO, DEMO_HOST, PREVIEW_PORT, VPN_PORT
 from catchall.rules.breakpoints import build_breakpoints
 from catchall.rules.storage import load_rules, save_rules
 from catchall.web.handlers.pairing import start_pairing
@@ -39,6 +40,22 @@ class CaptureDesk:
             layout = layout.replace("{{" + key + "}}", value)
         self.page.write_text(layout, encoding="utf-8")
 
+    def dns_request(self, flow: dns.DNSFlow):
+        if flow.response or flow.error or not flow.request.questions:
+            return
+        question = flow.request.questions[0]
+        name = question.name.rstrip(".").lower()
+        if name != DEMO_HOST or question.class_ != dns.classes.IN:
+            return
+        if question.type == dns.types.A:
+            answer = dns.ResourceRecord(
+                name=question.name, type=dns.types.A, class_=dns.classes.IN,
+                ttl=60, data=socket.inet_aton(DEMO),
+            )
+            flow.response = flow.request.succeed([answer])
+        elif question.type == dns.types.AAAA:
+            flow.response = flow.request.succeed([])
+
     async def request(self, flow: http.HTTPFlow):
         if flow.request.host != DEMO or flow.response or flow.error:
             return
@@ -59,12 +76,17 @@ class CaptureDesk:
             }
             flow.response = http.Response.make(200, json.dumps(result, ensure_ascii=False, indent=2),
                                                {"Content-Type": "application/json; charset=utf-8"})
-        elif path == "/ca.cer":
+        elif path in ("/ssl", "/cer"):
             from cryptography import x509
             from cryptography.hazmat.primitives.serialization import Encoding
             cert = x509.load_pem_x509_certificate((self.state / "mitmproxy-ca-cert.pem").read_bytes())
-            flow.response = http.Response.make(200, cert.public_bytes(Encoding.DER),
-                                               {"Content-Type": "application/x-x509-ca-cert"})
+            flow.response = http.Response.make(
+                200, cert.public_bytes(Encoding.DER),
+                {
+                    "Content-Type": "application/x-x509-ca-cert",
+                    "Content-Disposition": 'attachment; filename="catchall.cer"',
+                },
+            )
         else:
             flow.response = http.Response.make(404, b"Not found")
 

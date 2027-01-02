@@ -54,10 +54,14 @@ header nav.nav-tabs [data-count="暂停"]::after { color: var(--mitmweb-fg-muted
 header nav.nav-tabs { overflow-x: auto; }
 header nav.nav-tabs > * { flex-shrink: 0; white-space: nowrap; }
 @media (max-width: 850px) { header nav.nav-tabs .desk-shortcut { display: none; } }
-#cert-panel { width: min(680px, 94vw); user-select: text; }
-.cert-guide { display: flex; gap: 24px; align-items: start; }
-#cert-panel img { flex: none; width: 165px; background: white; image-rendering: pixelated; border-radius: 8px; border: 1px solid #8884; }
+#cert-panel, #pairing-panel { width: min(680px, 94vw); user-select: text; }
+.cert-guide, .pairing-guide { display: flex; gap: 24px; align-items: start; }
+#cert-panel img, #pairing-panel img { flex: none; width: 165px; background: white; image-rendering: pixelated; border-radius: 8px; border: 1px solid #8884; }
+#pairing-panel img { width: 220px; }
+.pairing-info p { margin: 0 0 10px; font-size: 14px; }
+#pairing-endpoint { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--mitmweb-fg, CanvasText); }
+.pairing-note { font-size: 13px; color: var(--mitmweb-fg-muted); }
 #cert-panel ol { display: grid; gap: 14px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.55; }
-@media (max-width: 580px) { .cert-guide { flex-direction: column; align-items: center; } }
+@media (max-width: 580px) { .cert-guide, .pairing-guide { flex-direction: column; align-items: center; } }
 #cert-panel strong { display: block; margin-bottom: 4px; }
 #cert-panel code { white-space: nowrap; user-select: all; }

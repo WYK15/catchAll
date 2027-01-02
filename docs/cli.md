@@ -105,7 +105,7 @@ mark=$(./catchall capture mark | python3 -c 'import json,sys; print(json.load(sy
 在手机上访问[演示页](../README.md#快速开始)后，可把演示主机的记录保存到新文件。保存结果中的 `data.file` 相对状态目录。用 `session info` 回读时要带上该目录，核对 `data.total` 与保存返回的 `data.count`。两者都是 0 表示没有保存到匹配记录。
 
 ```sh
-./catchall session save sample.mitm --state-dir ./desk-state --host 192.0.2.1 --confirm
+./catchall session save sample.mitm --state-dir ./desk-state --host 10.0.0.2 --confirm
 ./catchall session info ./desk-state/captures/sample.mitm
 ```
 

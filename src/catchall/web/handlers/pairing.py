@@ -4,6 +4,7 @@ import secrets
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from mitmproxy.tools.web import app as web_app
 from tornado.web import Application, RequestHandler
 
 from ..resources import template
@@ -73,6 +74,28 @@ class PairingHandler(RequestHandler):
         # The URL contains the pairing capability. Never log request details.
         import logging
         logging.error("Pairing request failed (%s)", typ.__name__)
+
+
+class DeskPairing(web_app.RequestHandler):
+    def set_default_headers(self):
+        self.set_header("Cache-Control", "no-store")
+        self.set_header("Referrer-Policy", "no-referrer")
+        self.set_header("X-Content-Type-Options", "nosniff")
+        self.set_header("X-Frame-Options", "DENY")
+
+    def get(self):
+        fetch_site = self.request.headers.get("Sec-Fetch-Site")
+        if fetch_site and fetch_site not in ("same-origin", "none"):
+            self.set_status(403)
+            self.finish({"error": "请从本机抓包页查看配对二维码。"})
+            return
+        desk = self.master.addons.get("keyworddesk")
+        if desk is None or not hasattr(desk, "qr"):
+            self.set_status(404)
+            self.finish({"error": "配对配置仅在完整抓包台可用。"})
+            return
+        config = desk.config()
+        self.write({"qr": config["qr"], "endpoint": config["endpoint"]})
 
 
 def start_pairing(desk):

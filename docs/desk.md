@@ -14,13 +14,13 @@
 
 普通 iPhone 可从 App Store 安装 WireGuard。仓库另附一份供 TrollStore 设备使用的 WireGuard 1.0.16（构建 27）安装包，已移除 App Store 个人授权记录。此副本尚未做真机安装验证。[下载 .tipa 安装包](https://github.com/WYK15/catchAll/raw/refs/heads/main/assets/WireGuard-1.0.16.tipa) · [WireGuard 许可证](../assets/WireGuard-LICENSE.txt)
 
-当前配对配置供一台设备在线。换手机前先关闭原设备的隧道。关闭浏览器后，可从默认状态目录中的 `关键词配置.html` 重新打开配对页。
+当前配对配置供一台设备在线。换手机前先关闭原设备的隧道。完整模式启动后直接打开抓包窗口，点击顶部「配对」（或 `Tools → 配对 · 设备配对`）查看二维码；也可从默认状态目录中的 `关键词配置.html` 重新打开独立配对页。
 
 要验证请求编辑，在演示页再次发送消息。选中暂停的 `POST /echo`，在 **Request → Edit** 中改正文，点 **Done → Resume**，检查手机收到的内容是否随之改变。退出前保存需要的记录，关闭手机隧道，在终端按 Control-C。
 
 ## Tools 菜单
 
-实时抓包窗口顶部的 Tools 可打开 SSL Proxying、Breakpoints、Block List、Find in Session、关注列表和 iPhone 证书。规则旁显示启用条数或暂停状态。窗口宽度超过 850 像素时，顶部还提供 Breakpoints 快捷入口。
+实时抓包窗口顶部的 Tools 可打开 SSL Proxying、Breakpoints、Block List、配对、Find in Session、关注列表和 HTTPS 证书。规则旁显示启用条数或暂停状态。窗口宽度超过 850 像素时，顶部还提供 Breakpoints 和配对快捷入口。
 
 聚焦 Tools 后按 ↓ 展开菜单，用 ↑ 或 ↓ 选择，按 Enter 打开，按 Esc 关闭。
 
@@ -83,13 +83,16 @@ Request 正文选择 `View → Auto` 时，即使缺少 Content-Type 或标为�
 
 从 Tools 打开 SSL Proxying 或 Cert 会显示独立弹窗。点「关闭」或按 Esc 返回当前抓包视图。
 
-开启 WireGuard 隧道后，点「Tools → Cert · iPhone 证书」。用 iPhone 相机扫描证书二维码，在 Safari 中允许下载。8 分钟内打开「设置 → 已下载描述文件」，点「安装」并按提示确认。
+开启 WireGuard 隧道后，点「Tools → Cert · 安装证书」。用手机相机扫描证书二维码，或在浏览器手动打开 `http://catch.pro/ssl`（或 `http://10.0.0.2/cer`）。
 
-也可在 Safari 手动打开 `http://192.0.2.1/ca.cer` 下载。安装后前往「设置 → 通用 → 关于本机 → 证书信任设置」，对该根证书开启完全信任。每台设备需要单独配置。启用证书固定的 App 可能拒绝连接。[Apple 的证书信任说明](https://support.apple.com/zh-cn/102390) · [mitmproxy 的证书说明](https://docs.mitmproxy.org/stable/concepts/certificates/)
+- **iPhone**：在 Safari 允许下载后，8 分钟内打开「设置 → 已下载描述文件」安装，再到「设置 → 通用 → 关于本机 → 证书信任设置」开启完全信任。
+- **Android**：先关闭 Wi-Fi / 全局 HTTP 代理，下载 `catchall.cer`（可能显示为 `catchall.cer.crt`）后在「设置 → 安全（或安全和隐私 → 更多安全性和隐私设置）→ 加密与凭据 → 安装证书 → CA 证书」中选择该文件安装。
+
+每台设备需要单独配置。启用证书固定的 App 可能拒绝连接。[Apple 的证书信任说明](https://support.apple.com/zh-cn/102390) · [mitmproxy 的证书说明](https://docs.mitmproxy.org/stable/concepts/certificates/)
 
 在「Tools → SSL Proxying」的 Include 添加解密目标，在 Exclude 添加始终透传的例外。排除优先，关闭总开关后全部透传。新规则默认完整匹配 Host，支持 `*` 和 `?`，Port 留空匹配任意端口。选「包含关键词」可按域名或目标 IPv4 的部分文字匹配。旧版规则继续按关键词匹配。右键列表中的域名或请求可预填规则。
 
-验证证书时，添加并启用 `192.0.2.1`，在 iPhone 访问 `https://192.0.2.1/`。
+验证证书时，添加并启用 `catch.pro`（或 `10.0.0.2`），在手机访问 `https://catch.pro/`（或 `https://10.0.0.2/`）。
 
 完整模式生成的隧道将 IPv4 路由设为 `0.0.0.0/0`。改关键词只需在电脑上操作，iPhone 无需重新扫码。IPv6 沿用原网络。换用新的电脑端点或从分流模式切换到全 IPv4 模式时，需要重新导入配置。
 
@@ -107,7 +110,7 @@ Request 正文选择 `View → Auto` 时，即使缺少 Content-Type 或标为�
 
 | 命令 | 隧道路由 |
 | --- | --- |
-| `./catchall start --confirm --browser --standalone` | 仅演示地址 `192.0.2.1`。 |
+| `./catchall start --confirm --browser --standalone` | 仅演示地址 `10.0.0.2`。 |
 | `./catchall start --confirm --browser --standalone --host api.dev.example.com` | 演示地址和启动时解析出的目标 IPv4。多个域名可重复传入 `--host`。 |
 | `./catchall start --confirm --browser --standalone --all` | 全部 IPv4，并对经过隧道的新 HTTPS 连接尝试解密。 |
 
@@ -116,6 +119,6 @@ Request 正文选择 `View → Auto` 时，即使缺少 Content-Type 或标为�
 ## 排查连接
 
 - **手机打不开演示页**。先确认隧道已启用，电脑上的服务仍在运行，手机可通过 UDP 51820 访问配对页显示的端点。访客 Wi-Fi 的设备隔离可能阻止手机访问电脑。
-- **HTTP 正常，HTTPS 看不到正文**。检查 SSL 中是否勾选了匹配目标域名的规则，再用上面的 `https://192.0.2.1/` 验证证书，并确认 App 已重连且接受抓包证书。
+- **HTTP 正常，HTTPS 看不到正文**。检查 SSL 中是否勾选了匹配目标域名的规则，再用上面的 `https://catch.pro/`（或 `https://10.0.0.2/`）验证证书，并确认 App 已重连且接受抓包证书。
 - **启动提示端口占用**。两种启动方式共用本机抓包窗口 18765、演示入口 18766 和 UDP 51820。完整模式另外使用本机端口 18767。先退出已有实例。
 - **本机文件**。WireGuard 密钥和抓包 CA 保存在[当前用户的状态目录](architecture.md#本机状态与实例锁)。抓包记录保存在当前会话中，可在退出前从 mitmweb 导出。

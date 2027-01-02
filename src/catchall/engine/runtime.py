@@ -39,16 +39,20 @@ class DeskMaster(WebMaster):
                 scope = "全部 IPv4" if not self.desk.hosts else (
                     "仅演示地址" if self.desk.hosts == [DEMO] else "演示地址和指定目标")
                 mode = f"独立抓包台（{scope}）"
-            print(f"{mode}已启动。配对页：{self.desk.page}\n按 Control-C 停止。", flush=True)
+            if isinstance(self.desk, KeywordDesk):
+                print(f"{mode}已启动。抓包页：{self.web_url}\n配对页：{self.desk.page}\n按 Control-C 停止。", flush=True)
+            else:
+                print(f"{mode}已启动。配对页：{self.desk.page}\n按 Control-C 停止。", flush=True)
         if self.desk.open_browser:
             if sys.platform == "linux" and not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
-                logging.warning("未检测到图形环境，请在本机桌面打开状态目录中的配对页。")
+                logging.warning("未检测到图形环境，请在本机桌面打开抓包页面。")
                 return
+            target = self.web_url if isinstance(self.desk, KeywordDesk) else self.desk.page.as_uri()
             try:
-                if not webbrowser.open(self.desk.page.as_uri()):
-                    logging.warning("请手动打开状态目录中的配对页。")
+                if not webbrowser.open(target):
+                    logging.warning("请手动打开抓包页面。")
             except (OSError, webbrowser.Error):
-                logging.warning("浏览器未能启动，请手动打开配对页。")
+                logging.warning("浏览器未能启动，请手动打开抓包页面。")
 
 
 async def run(args, state, *, machine):

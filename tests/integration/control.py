@@ -7,7 +7,7 @@ import tempfile
 from urllib.request import urlopen
 
 CLI = Path(__file__).resolve().parents[2] / "catchall"
-DEMO = "192.0.2.1"
+DEMO = "10.0.0.2"
 URL = "http://127.0.0.1:18766/echo"
 
 

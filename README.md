@@ -29,13 +29,40 @@
 
 默认启动完整抓包台，手机开启隧道后会转发全部 IPv4 流量。只想试用演示地址时，在命令末尾加 `--standalone`，进入[独立模式](docs/desk.md#其他启动方式)。在另一个终端运行 `./catchall status` 可查看当前模式和录制状态。
 
-在 iPhone 安装 [WireGuard](https://www.wireguard.com/install/)，让手机和电脑连接到可互访的同一网络。
+在 iPhone 或 Android 安装 [WireGuard](https://www.wireguard.com/install/)，让手机和电脑连接到可互访的同一网络。
 
-1. 保持终端开启。在 iPhone 的 WireGuard 中扫描电脑配对页的二维码，保存并开启隧道。二维码含私钥，请勿分享。
-2. 在电脑配对页点「打开抓包窗口」。用 iPhone Safari 访问 `http://192.0.2.1/`，发送默认消息。
+1. 保持终端开启。启动后浏览器会自动打开抓包窗口，点击顶部「配对」（或 `Tools → 配对 · 设备配对`）查看二维码。在手机的 WireGuard 中扫码，保存并开启隧道。二维码含私钥，请勿分享。
+2. 用手机浏览器访问 `http://catch.pro/`（或 `http://10.0.0.2/`），发送默认消息。
 3. 在抓包窗口选中暂停的 `POST /echo`，点 **Resume**。手机收到含 `message=before` 的响应，说明抓包和断点已生效。
 
 默认只显示 HTTPS 连接信息。[查看 HTTPS 正文](docs/desk.md#解密-https-请求)需要安装证书并选择解密目标。结束时关闭手机隧道，在终端按 Control-C。
+
+### 安装 HTTPS 证书
+
+开启 WireGuard 隧道后，在抓包窗口打开 `Tools → Cert · 安装证书` 扫码，或在手机浏览器打开：
+
+- `http://catch.pro/ssl`
+- `http://10.0.0.2/cer`（独立模式未加 `--all` 时请使用此地址）
+
+**iPhone**
+
+1. 在 Safari 中点「允许」下载描述文件。
+2. 8 分钟内打开「设置 → 已下载描述文件」，点「安装」并按提示确认。
+3. 打开「设置 → 通用 → 关于本机 → 证书信任设置」，为 `mitmproxy` 开启完全信任。
+
+**Android**
+
+1. 先确认手机未残留其他 Wi-Fi / 全局 HTTP 代理（WireGuard 隧道本身已接管流量）。
+   - Wi-Fi 详情 → **代理** 设为 **无**。
+   - 若曾用 `adb` 设置过全局代理，可运行 `adb shell settings put global http_proxy :0` 并清理 `global_http_proxy_*`。
+2. 浏览器访问 `http://catch.pro/ssl`（或 `http://10.0.0.2/cer`）下载证书，文件名默认 `catchall.cer`（部分浏览器可能保存为 `catchall.cer.crt`）。
+3. 进入系统设置安装用户 CA 证书（不同厂商路径略有差异）：
+   - 原生 Android / Pixel（Android 14–16）：**设置 → 安全和隐私 → 更多安全性和隐私设置 → 加密与凭据 → 安装证书 → CA 证书**
+   - 常见 Android 11–13：**设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书**
+   - 在弹出的警告中点「仍然安装」，选中 `Download` 目录下的 `catchall.cer`（或 `catchall.cer.crt`）。
+4. 验证：在抓包台 **Tools → SSL Proxying** 添加并启用 `catch.pro`（或 `10.0.0.2`），用浏览器打开 `https://catch.pro/`，能在抓包窗口看到响应正文即说明证书已生效。
+
+> 说明：Android 7+ 的多数原生 App 默认仅信任系统 CA，不会信任用户安装的 CA；已 Root 测试机可将证书安装到系统证书目录。Flutter 应用使用内置 BoringSSL 校验，不会读取系统/用户 CA，详见 `helpers/catchFlutter`。
 
 四个平台均通过本机回环测试。本次验收未覆盖 iPhone 真机配对，详见[平台范围](docs/releases.md#选择平台)。
 
